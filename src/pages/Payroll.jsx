@@ -4,8 +4,8 @@ import { insforge } from '../lib/insforge';
 import './Pages.css';
 
 const MONTHS = [
-  'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
-  'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December'
 ];
 
 const EARNING_FIELDS = ['basic_salary', 'position_allowance', 'overtime_allowance', 'bpjs_allowance'];
@@ -148,7 +148,7 @@ const Payroll = () => {
       const next = { ...prev, [field]: value };
       // Auto-prefill basic salary from employee master when picking an employee
       if (field === 'employee_id') {
-        // Auto-isi Gaji Pokok dari data karyawan (employees.salary) saat personil dipilih.
+        // Auto-fill Basic Salary from the employee master (employees.salary) on selection.
         const emp = employeeById[String(value)];
         if (emp && emp.salary != null && emp.salary !== '') {
           next.basic_salary = emp.salary;
@@ -158,8 +158,8 @@ const Payroll = () => {
     });
   };
 
-  // Tunjangan Lembur otomatis berbasis jam lembur.
-  // Rumus umum Indonesia: upah/jam = gaji pokok / 173.
+  // Overtime allowance auto-calculated from overtime hours.
+  // Common Indonesian formula: hourly wage = basic salary / 173.
   const handleAutoOvertime = () => {
     const hourly = num(formData.basic_salary) / 173;
     const estimate = Math.round(hourly * num(formData.overtime_hours));
@@ -170,12 +170,12 @@ const Payroll = () => {
     e.preventDefault();
 
     if (!formData.employee_id) {
-      alert('Silakan pilih personil terlebih dahulu.');
+      alert('Please select an employee first.');
       return;
     }
-    // Keterangan wajib jika Potongan Lain-lain > 0
+    // Notes are required when Other Deduction > 0
     if (num(formData.deduction_other) > 0 && !formData.deduction_other_notes.trim()) {
-      alert('Keterangan Potongan Lain-lain wajib diisi jika nilainya lebih dari 0.');
+      alert('Other Deduction Notes are required when the amount is greater than 0.');
       return;
     }
 
@@ -214,35 +214,35 @@ const Payroll = () => {
       fetchPayroll();
     } catch (error) {
       console.error('Error saving payroll:', error.message);
-      alert('Gagal menyimpan rekap gaji: ' + error.message);
+      alert('Failed to save payroll: ' + error.message);
     } finally {
       setIsSubmitting(false);
     }
   };
 
   const handleDelete = async (record) => {
-    if (!window.confirm(`Hapus rekap gaji untuk "${getEmpName(record.employee_id)}" periode ${MONTHS[periodMonth - 1]} ${periodYear}?`)) return;
+    if (!window.confirm(`Delete payroll for "${getEmpName(record.employee_id)}" for the period ${MONTHS[periodMonth - 1]} ${periodYear}?`)) return;
     try {
       const { error } = await insforge.database.from('payroll').delete().eq('id', record.id);
       if (error) throw error;
       fetchPayroll();
     } catch (error) {
       console.error('Error deleting payroll:', error.message);
-      alert('Gagal menghapus rekap gaji: ' + error.message);
+      alert('Failed to delete payroll: ' + error.message);
     }
   };
 
   // --- Export CSV ---
   const handleExportCSV = () => {
     if (records.length === 0) {
-      alert('Tidak ada data untuk diekspor.');
+      alert('No data to export.');
       return;
     }
     const headers = [
-      'Nama', 'Periode', 'Hari Kerja', 'Hadir', 'Sakit', 'Izin', 'Alpha', 'Jam Lembur', 'Hari Lembur',
-      'Gaji Pokok', 'Tunjangan Jabatan', 'Tunjangan Lembur', 'Tunjangan BPJS', 'Total Pendapatan',
-      'Potongan Kasbon', 'Potongan Pelatihan', 'Potongan PPH21', 'Potongan Lain-lain', 'Keterangan Lain-lain',
-      'Total Potongan', 'Gaji Bersih (THP)'
+      'Name', 'Period', 'Work Days', 'Present', 'Sick', 'Permit', 'Absent', 'Overtime Hours', 'Overtime Days',
+      'Basic Salary', 'Position Allowance', 'Overtime Allowance', 'BPJS Allowance', 'Total Earnings',
+      'Cash Advance', 'Training Deduction', 'Tax (PPH21)', 'Other Deduction', 'Other Deduction Notes',
+      'Total Deductions', 'Net Pay (THP)'
     ];
     const rows = records.map(r => {
       const t = rowTotals(r);
@@ -261,13 +261,13 @@ const Payroll = () => {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.setAttribute('href', url);
-    link.setAttribute('download', `rekap_gaji_${MONTHS[periodMonth - 1]}_${periodYear}.csv`);
+    link.setAttribute('download', `payroll_${MONTHS[periodMonth - 1]}_${periodYear}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
   };
 
-  // --- Payslip (dipakai untuk cetak satu maupun massal) ---
+  // --- Payslip (used for single and bulk print) ---
   const slipStyles = `
     body{font-family:Arial,Helvetica,sans-serif;color:#1f2937;margin:0;padding:0}
     .slip{padding:32px;max-width:640px;margin:0 auto;box-sizing:border-box}
@@ -287,68 +287,68 @@ const Payroll = () => {
     const emp = employeeById[String(record.employee_id)] || {};
     const t = rowTotals(record);
     const earningsRows = [
-      ['Gaji Pokok', record.basic_salary],
-      ['Tunjangan Jabatan', record.position_allowance],
-      ['Tunjangan Lembur', record.overtime_allowance],
-      ['Tunjangan BPJS', record.bpjs_allowance]
+      ['Basic Salary', record.basic_salary],
+      ['Position Allowance', record.position_allowance],
+      ['Overtime Allowance', record.overtime_allowance],
+      ['BPJS Allowance', record.bpjs_allowance]
     ];
     const deductionRows = [
-      ['Potongan Kasbon', record.deduction_kasbon],
-      ['Potongan Pelatihan', record.deduction_training],
-      ['Potongan Pajak (PPH21)', record.deduction_tax],
-      ['Potongan Lain-lain', record.deduction_other]
+      ['Cash Advance', record.deduction_kasbon],
+      ['Training Deduction', record.deduction_training],
+      ['Tax (PPH21)', record.deduction_tax],
+      ['Other Deduction', record.deduction_other]
     ];
     const tr = (label, val) => `<tr><td>${label}</td><td style="text-align:right">${formatRp(val)}</td></tr>`;
     return `<div class="slip">
-      <h1>Slip Gaji Karyawan</h1>
-      <div class="muted">Pagawe HR — Periode ${MONTHS[periodMonth - 1]} ${periodYear}</div>
+      <h1>Employee Payslip</h1>
+      <div class="muted">Pagawe HR — Period ${MONTHS[periodMonth - 1]} ${periodYear}</div>
       <div class="meta">
-        <div><strong>Nama:</strong> ${getEmpName(record.employee_id)}</div>
-        <div><strong>Jabatan:</strong> ${emp.position || '-'}</div>
-        <div><strong>Departemen:</strong> ${emp.department || '-'}</div>
-        <div><strong>Absensi:</strong> Hadir ${record.present_days} / ${record.work_days} hari kerja
-          &middot; Sakit ${record.sick_days} &middot; Izin ${record.permit_days} &middot; Alpha ${record.absent_days}
-          &middot; Lembur ${record.overtime_hours} jam</div>
+        <div><strong>Name:</strong> ${getEmpName(record.employee_id)}</div>
+        <div><strong>Position:</strong> ${emp.position || '-'}</div>
+        <div><strong>Department:</strong> ${emp.department || '-'}</div>
+        <div><strong>Attendance:</strong> Present ${record.present_days} / ${record.work_days} work days
+          &middot; Sick ${record.sick_days} &middot; Permit ${record.permit_days} &middot; Absent ${record.absent_days}
+          &middot; Overtime ${record.overtime_hours} hrs</div>
       </div>
-      <div class="section-title">Pendapatan</div>
+      <div class="section-title">Earnings</div>
       <table>${earningsRows.map(r => tr(r[0], r[1])).join('')}
-        <tr class="total"><td>Total Pendapatan</td><td style="text-align:right">${formatRp(t.earnings)}</td></tr></table>
-      <div class="section-title">Potongan</div>
+        <tr class="total"><td>Total Earnings</td><td style="text-align:right">${formatRp(t.earnings)}</td></tr></table>
+      <div class="section-title">Deductions</div>
       <table>${deductionRows.map(r => tr(r[0], r[1])).join('')}
-        ${num(record.deduction_other) > 0 ? `<tr><td colspan="2" class="muted">Ket: ${record.deduction_other_notes || '-'}</td></tr>` : ''}
-        <tr class="total"><td>Total Potongan</td><td style="text-align:right">${formatRp(t.deductions)}</td></tr></table>
-      <div class="net"><span>Gaji Bersih (Take Home Pay)</span><span>${formatRp(t.net)}</span></div>
+        ${num(record.deduction_other) > 0 ? `<tr><td colspan="2" class="muted">Note: ${record.deduction_other_notes || '-'}</td></tr>` : ''}
+        <tr class="total"><td>Total Deductions</td><td style="text-align:right">${formatRp(t.deductions)}</td></tr></table>
+      <div class="net"><span>Net Pay (Take Home Pay)</span><span>${formatRp(t.net)}</span></div>
     </div>`;
   };
 
   const openPrintWindow = (title, bodyHtml) => {
     const w = window.open('', '_blank');
     if (!w) {
-      alert('Popup diblokir. Izinkan popup untuk mencetak slip gaji.');
+      alert('Popup blocked. Please allow popups to print payslips.');
       return;
     }
     w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${title}</title><style>${slipStyles}</style></head><body>
-      <div class="toolbar"><button onclick="window.print()">Cetak / Print</button></div>
+      <div class="toolbar"><button onclick="window.print()">Print</button></div>
       ${bodyHtml}
       </body></html>`);
     w.document.close();
   };
 
   const handlePrintSlip = (record) => {
-    openPrintWindow(`Slip Gaji - ${getEmpName(record.employee_id)}`, buildSlip(record));
+    openPrintWindow(`Payslip - ${getEmpName(record.employee_id)}`, buildSlip(record));
   };
 
-  // Cetak semua slip pada periode terpilih (mengikuti filter pencarian) dalam satu dokumen.
+  // Print all payslips for the selected period (respecting the search filter) in one document.
   const handlePrintAll = () => {
     const list = records.filter(r =>
       getEmpName(r.employee_id).toLowerCase().includes(searchTerm.toLowerCase())
     );
     if (list.length === 0) {
-      alert('Tidak ada slip untuk dicetak pada periode ini.');
+      alert('No payslips to print for this period.');
       return;
     }
     openPrintWindow(
-      `Slip Gaji - ${MONTHS[periodMonth - 1]} ${periodYear} (${list.length} personil)`,
+      `Payslips - ${MONTHS[periodMonth - 1]} ${periodYear} (${list.length} employees)`,
       list.map(buildSlip).join('')
     );
   };
@@ -369,11 +369,11 @@ const Payroll = () => {
     <>
       <div className="container animate-fade-in">
         <div className="page-header">
-          <h1 className="page-title">Absensi &amp; Rekap Gaji</h1>
+          <h1 className="page-title">Attendance &amp; Payroll</h1>
           <div style={{ display: 'flex', gap: '0.5rem' }}>
             <button className="btn btn-secondary" onClick={handlePrintAll} disabled={records.length === 0}>
               <Printer size={18} />
-              Cetak Semua Slip
+              Print All Slips
             </button>
             <button className="btn btn-secondary" onClick={handleExportCSV}>
               <Download size={18} />
@@ -381,7 +381,7 @@ const Payroll = () => {
             </button>
             <button className="btn btn-primary" onClick={() => handleOpenModal()}>
               <Plus size={18} />
-              Tambah Rekap Gaji
+              Add Payroll
             </button>
           </div>
         </div>
@@ -392,7 +392,7 @@ const Payroll = () => {
             <Search size={18} className="search-icon" />
             <input
               type="text"
-              placeholder="Cari personil berdasarkan nama..."
+              placeholder="Search employees by name..."
               className="search-input"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
@@ -411,19 +411,19 @@ const Payroll = () => {
         {/* Summary cards */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '1rem', marginBottom: '1.5rem' }}>
           <div style={{ backgroundColor: 'white', borderRadius: '12px', padding: '1.25rem', border: '1px solid #e5e7eb' }}>
-            <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: '0.25rem' }}>Personil Diproses</div>
+            <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: '0.25rem' }}>Employees Processed</div>
             <div style={{ fontSize: '1.5rem', fontWeight: 700, color: 'var(--text-main)' }}>{records.length}</div>
           </div>
           <div style={{ backgroundColor: 'white', borderRadius: '12px', padding: '1.25rem', border: '1px solid #e5e7eb' }}>
-            <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: '0.25rem' }}>Total Pendapatan</div>
+            <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: '0.25rem' }}>Total Earnings</div>
             <div style={{ fontSize: '1.35rem', fontWeight: 700, color: 'var(--success)' }}>{formatRp(periodTotals.earnings)}</div>
           </div>
           <div style={{ backgroundColor: 'white', borderRadius: '12px', padding: '1.25rem', border: '1px solid #e5e7eb' }}>
-            <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: '0.25rem' }}>Total Potongan</div>
+            <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: '0.25rem' }}>Total Deductions</div>
             <div style={{ fontSize: '1.35rem', fontWeight: 700, color: 'var(--danger)' }}>{formatRp(periodTotals.deductions)}</div>
           </div>
           <div style={{ backgroundColor: 'white', borderRadius: '12px', padding: '1.25rem', border: '1px solid #e5e7eb' }}>
-            <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: '0.25rem' }}>Total Gaji Bersih</div>
+            <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: '0.25rem' }}>Total Net Pay</div>
             <div style={{ fontSize: '1.35rem', fontWeight: 700, color: 'var(--primary-blue)' }}>{formatRp(periodTotals.net)}</div>
           </div>
         </div>
@@ -433,20 +433,20 @@ const Payroll = () => {
           <table className="data-table">
             <thead>
               <tr>
-                <th>Personil</th>
-                <th>Absensi (Hadir/Kerja)</th>
-                <th style={{ textAlign: 'right' }}>Total Pendapatan</th>
-                <th style={{ textAlign: 'right' }}>Total Potongan</th>
-                <th style={{ textAlign: 'right' }}>Gaji Bersih (THP)</th>
+                <th>Employee</th>
+                <th>Attendance (Present/Work)</th>
+                <th style={{ textAlign: 'right' }}>Total Earnings</th>
+                <th style={{ textAlign: 'right' }}>Total Deductions</th>
+                <th style={{ textAlign: 'right' }}>Net Pay (THP)</th>
                 <th style={{ textAlign: 'right' }}>Actions</th>
               </tr>
             </thead>
             <tbody>
               {loading ? (
-                <tr><td colSpan="6" style={{ textAlign: 'center', padding: '2rem' }}>Memuat data rekap gaji...</td></tr>
+                <tr><td colSpan="6" style={{ textAlign: 'center', padding: '2rem' }}>Loading payroll data...</td></tr>
               ) : filteredRecords.length === 0 ? (
                 <tr><td colSpan="6" style={{ textAlign: 'center', padding: '2rem' }}>
-                  Belum ada rekap gaji untuk periode {MONTHS[periodMonth - 1]} {periodYear}.
+                  No payroll records for {MONTHS[periodMonth - 1]} {periodYear}.
                 </td></tr>
               ) : filteredRecords.map(r => {
                 const t = rowTotals(r);
@@ -462,9 +462,9 @@ const Payroll = () => {
                       </div>
                     </td>
                     <td>
-                      <span className="font-medium">{r.present_days}/{r.work_days} hari</span>
+                      <span className="font-medium">{r.present_days}/{r.work_days} days</span>
                       {num(r.overtime_hours) > 0 && (
-                        <span className="text-muted" style={{ display: 'block', fontSize: '0.8rem' }}>Lembur {r.overtime_hours} jam</span>
+                        <span className="text-muted" style={{ display: 'block', fontSize: '0.8rem' }}>Overtime {r.overtime_hours} hrs</span>
                       )}
                     </td>
                     <td style={{ textAlign: 'right', color: 'var(--success)', fontWeight: 500 }}>{formatRp(t.earnings)}</td>
@@ -472,9 +472,9 @@ const Payroll = () => {
                     <td style={{ textAlign: 'right', fontWeight: 700 }}>{formatRp(t.net)}</td>
                     <td style={{ textAlign: 'right' }}>
                       <div className="flex items-center gap-2" style={{ justifyContent: 'flex-end' }}>
-                        <button className="btn-icon" title="Cetak Slip Gaji" onClick={() => handlePrintSlip(r)}><Printer size={18} /></button>
+                        <button className="btn-icon" title="Print Payslip" onClick={() => handlePrintSlip(r)}><Printer size={18} /></button>
                         <button className="btn-icon" title="Edit" onClick={() => handleOpenModal(r)}><Edit2 size={18} /></button>
-                        <button className="btn-icon" style={{ color: 'var(--danger)' }} title="Hapus" onClick={() => handleDelete(r)}><Trash2 size={18} /></button>
+                        <button className="btn-icon" style={{ color: 'var(--danger)' }} title="Delete" onClick={() => handleDelete(r)}><Trash2 size={18} /></button>
                       </div>
                     </td>
                   </tr>
@@ -490,7 +490,7 @@ const Payroll = () => {
         <div className="modal-overlay" onClick={() => setIsModalOpen(false)}>
           <div className="modal-content" style={{ maxWidth: '760px' }} onClick={e => e.stopPropagation()}>
             <div className="modal-header">
-              <h2>{editingId ? 'Edit Rekap Gaji' : 'Tambah Rekap Gaji'} — {MONTHS[periodMonth - 1]} {periodYear}</h2>
+              <h2>{editingId ? 'Edit Payroll' : 'Add Payroll'} — {MONTHS[periodMonth - 1]} {periodYear}</h2>
               <button className="btn-close" onClick={() => setIsModalOpen(false)}><X size={20} /></button>
             </div>
 
@@ -498,7 +498,7 @@ const Payroll = () => {
               <div className="modal-body">
                 {/* Employee selector */}
                 <div className="form-row">
-                  <label className="form-label">Personil *</label>
+                  <label className="form-label">Employee *</label>
                   {editingId ? (
                     <input type="text" className="form-control" value={getEmpName(formData.employee_id)} disabled />
                   ) : (
@@ -508,7 +508,7 @@ const Payroll = () => {
                       onChange={e => handleFieldChange('employee_id', e.target.value)}
                       required
                     >
-                      <option value="">-- Pilih Personil --</option>
+                      <option value="">-- Select Employee --</option>
                       {availableEmployees.map(emp => (
                         <option key={emp.id} value={emp.id}>{emp.name} — {emp.position}</option>
                       ))}
@@ -516,28 +516,28 @@ const Payroll = () => {
                   )}
                 </div>
 
-                {/* Section A: Ringkasan Absensi */}
-                <SectionTitle>A. Ringkasan Absensi</SectionTitle>
+                {/* Section A: Attendance Summary */}
+                <SectionTitle>A. Attendance Summary</SectionTitle>
                 <div style={grid3}>
-                  <NumField label="Jumlah Hari Kerja" value={formData.work_days} onChange={v => handleFieldChange('work_days', v)} />
-                  <NumField label="Hadir" value={formData.present_days} onChange={v => handleFieldChange('present_days', v)} />
-                  <NumField label="Sakit" value={formData.sick_days} onChange={v => handleFieldChange('sick_days', v)} />
-                  <NumField label="Izin" value={formData.permit_days} onChange={v => handleFieldChange('permit_days', v)} />
-                  <NumField label="Alpha" value={formData.absent_days} onChange={v => handleFieldChange('absent_days', v)} />
+                  <NumField label="Work Days" value={formData.work_days} onChange={v => handleFieldChange('work_days', v)} />
+                  <NumField label="Present" value={formData.present_days} onChange={v => handleFieldChange('present_days', v)} />
+                  <NumField label="Sick" value={formData.sick_days} onChange={v => handleFieldChange('sick_days', v)} />
+                  <NumField label="Permit" value={formData.permit_days} onChange={v => handleFieldChange('permit_days', v)} />
+                  <NumField label="Absent" value={formData.absent_days} onChange={v => handleFieldChange('absent_days', v)} />
                   <div />
-                  <NumField label="Total Jam Lembur" value={formData.overtime_hours} onChange={v => handleFieldChange('overtime_hours', v)} step="0.5" />
-                  <NumField label="Hari Lembur" value={formData.overtime_days} onChange={v => handleFieldChange('overtime_days', v)} step="0.5" />
+                  <NumField label="Overtime Hours" value={formData.overtime_hours} onChange={v => handleFieldChange('overtime_hours', v)} step="0.5" />
+                  <NumField label="Overtime Days" value={formData.overtime_days} onChange={v => handleFieldChange('overtime_days', v)} step="0.5" />
                 </div>
 
-                {/* Section B: Pendapatan */}
-                <SectionTitle>B. Komponen Pendapatan (Earnings)</SectionTitle>
+                {/* Section B: Earnings */}
+                <SectionTitle>B. Earnings</SectionTitle>
                 <div style={grid2}>
-                  <NumField label="Gaji Pokok" value={formData.basic_salary} onChange={v => handleFieldChange('basic_salary', v)} rp />
-                  <NumField label="Tunjangan Jabatan" value={formData.position_allowance} onChange={v => handleFieldChange('position_allowance', v)} rp />
+                  <NumField label="Basic Salary" value={formData.basic_salary} onChange={v => handleFieldChange('basic_salary', v)} rp />
+                  <NumField label="Position Allowance" value={formData.position_allowance} onChange={v => handleFieldChange('position_allowance', v)} rp />
                   <div>
                     <label className="form-label" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <span>Tunjangan Lembur</span>
-                      <button type="button" onClick={handleAutoOvertime} title="Hitung otomatis dari jam lembur (gaji pokok / 173 × jam)"
+                      <span>Overtime Allowance</span>
+                      <button type="button" onClick={handleAutoOvertime} title="Auto-calculate from overtime hours (basic salary / 173 × hours)"
                         style={autoBtnStyle}>
                         <Calculator size={13} /> Auto
                       </button>
@@ -545,25 +545,25 @@ const Payroll = () => {
                     <input type="number" min="0" className="form-control" value={formData.overtime_allowance}
                       onChange={e => handleFieldChange('overtime_allowance', e.target.value)} />
                   </div>
-                  <NumField label="Tunjangan BPJS" value={formData.bpjs_allowance} onChange={v => handleFieldChange('bpjs_allowance', v)} rp />
+                  <NumField label="BPJS Allowance" value={formData.bpjs_allowance} onChange={v => handleFieldChange('bpjs_allowance', v)} rp />
                 </div>
 
-                {/* Section C: Potongan */}
-                <SectionTitle>C. Komponen Potongan (Deductions)</SectionTitle>
+                {/* Section C: Deductions */}
+                <SectionTitle>C. Deductions</SectionTitle>
                 <div style={grid2}>
-                  <NumField label="Potongan Kasbon" value={formData.deduction_kasbon} onChange={v => handleFieldChange('deduction_kasbon', v)} rp />
-                  <NumField label="Potongan Pelatihan" value={formData.deduction_training} onChange={v => handleFieldChange('deduction_training', v)} rp />
-                  <NumField label="Potongan Pajak (PPH21)" value={formData.deduction_tax} onChange={v => handleFieldChange('deduction_tax', v)} rp />
-                  <NumField label="Potongan Lain-lain" value={formData.deduction_other} onChange={v => handleFieldChange('deduction_other', v)} rp />
+                  <NumField label="Cash Advance" value={formData.deduction_kasbon} onChange={v => handleFieldChange('deduction_kasbon', v)} rp />
+                  <NumField label="Training Deduction" value={formData.deduction_training} onChange={v => handleFieldChange('deduction_training', v)} rp />
+                  <NumField label="Tax (PPH21)" value={formData.deduction_tax} onChange={v => handleFieldChange('deduction_tax', v)} rp />
+                  <NumField label="Other Deduction" value={formData.deduction_other} onChange={v => handleFieldChange('deduction_other', v)} rp />
                 </div>
                 {num(formData.deduction_other) > 0 && (
                   <div className="form-row">
                     <label className="form-label" style={{ color: 'var(--danger)' }}>
-                      Keterangan Potongan Lain-lain * (wajib diisi)
+                      Other Deduction Notes * (required)
                     </label>
                     <textarea
                       className="form-control"
-                      placeholder='Contoh: "Denda keterlambatan 3x", "Ganti rugi seragam hilang"'
+                      placeholder='e.g. "Late penalty 3x", "Replacement for lost uniform"'
                       value={formData.deduction_other_notes}
                       onChange={e => handleFieldChange('deduction_other_notes', e.target.value)}
                     />
@@ -573,15 +573,15 @@ const Payroll = () => {
                 {/* Live totals */}
                 <div style={totalsBox}>
                   <div style={totalItem}>
-                    <span style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}>Total Pendapatan</span>
+                    <span style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}>Total Earnings</span>
                     <span style={{ color: 'var(--success)', fontWeight: 700 }}>{formatRp(formEarnings)}</span>
                   </div>
                   <div style={totalItem}>
-                    <span style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}>Total Potongan</span>
+                    <span style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}>Total Deductions</span>
                     <span style={{ color: 'var(--danger)', fontWeight: 700 }}>{formatRp(formDeductions)}</span>
                   </div>
                   <div style={{ ...totalItem, borderLeft: '1px solid var(--border-color)', paddingLeft: '1rem' }}>
-                    <span style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}>Gaji Bersih (THP)</span>
+                    <span style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}>Net Pay (THP)</span>
                     <span style={{ color: 'var(--primary-blue)', fontWeight: 700, fontSize: '1.05rem', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
                       <Wallet size={16} /> {formatRp(formNet)}
                     </span>
@@ -590,9 +590,9 @@ const Payroll = () => {
               </div>
 
               <div className="modal-footer">
-                <button type="button" className="btn btn-secondary" onClick={() => setIsModalOpen(false)}>Batal</button>
+                <button type="button" className="btn btn-secondary" onClick={() => setIsModalOpen(false)}>Cancel</button>
                 <button type="submit" className="btn btn-primary" disabled={isSubmitting}>
-                  {isSubmitting ? 'Menyimpan...' : 'Simpan Rekap Gaji'}
+                  {isSubmitting ? 'Saving...' : 'Save Payroll'}
                 </button>
               </div>
             </form>
