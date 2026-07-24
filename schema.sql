@@ -137,6 +137,17 @@ CREATE TABLE payroll (
         CHECK (deduction_other = 0 OR (deduction_other_notes IS NOT NULL AND btrim(deduction_other_notes) <> ''))
 );
 
+-- Company Settings table (singleton) - company profile shown on payslip PDF output
+CREATE TABLE company_settings (
+    id INT PRIMARY KEY DEFAULT 1,
+    company_name TEXT,
+    company_address TEXT,
+    logo_url TEXT,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+    CONSTRAINT company_settings_singleton CHECK (id = 1)
+);
+INSERT INTO company_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING;
+
 -- Indexes on foreign key columns (prevent full table scans on JOINs and CASCADE)
 CREATE INDEX idx_projects_client_id ON projects(client_id);
 CREATE INDEX idx_project_assignments_employee_id ON project_assignments(employee_id);
@@ -154,6 +165,7 @@ ALTER TABLE projects ENABLE ROW LEVEL SECURITY;
 ALTER TABLE project_assignments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE contracts ENABLE ROW LEVEL SECURITY;
 ALTER TABLE payroll ENABLE ROW LEVEL SECURITY;
+ALTER TABLE company_settings ENABLE ROW LEVEL SECURITY;
 
 -- 4. Basic RLS Policies
 -- Restrict access to users who have a valid profile
@@ -199,6 +211,10 @@ CREATE POLICY "Allow authenticated users to read payroll" ON payroll FOR SELECT 
 CREATE POLICY "Allow authenticated users to insert payroll" ON payroll FOR INSERT TO authenticated WITH CHECK (EXISTS (SELECT 1 FROM profiles WHERE id = (select auth.uid())));
 CREATE POLICY "Allow authenticated users to update payroll" ON payroll FOR UPDATE TO authenticated USING (EXISTS (SELECT 1 FROM profiles WHERE id = (select auth.uid())));
 CREATE POLICY "Allow authenticated users to delete payroll" ON payroll FOR DELETE TO authenticated USING (EXISTS (SELECT 1 FROM profiles WHERE id = (select auth.uid())));
+
+CREATE POLICY "Allow authenticated users to read company_settings" ON company_settings FOR SELECT TO authenticated USING (EXISTS (SELECT 1 FROM profiles WHERE id = (select auth.uid())));
+CREATE POLICY "Allow authenticated users to insert company_settings" ON company_settings FOR INSERT TO authenticated WITH CHECK (EXISTS (SELECT 1 FROM profiles WHERE id = (select auth.uid())));
+CREATE POLICY "Allow authenticated users to update company_settings" ON company_settings FOR UPDATE TO authenticated USING (EXISTS (SELECT 1 FROM profiles WHERE id = (select auth.uid())));
 
 -- 5. Trigger to automatically create profile on signup
 CREATE OR REPLACE FUNCTION public.handle_new_user()

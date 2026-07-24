@@ -1,19 +1,97 @@
 import React, { useState, useEffect } from 'react';
-import { Settings as SettingsIcon, Plus, Edit2, Trash2, Save, X } from 'lucide-react';
+import { Settings as SettingsIcon, Plus, Edit2, Trash2, Save, X, Building2, Upload } from 'lucide-react';
 import { insforge } from '../lib/insforge';
 import './Pages.css';
+
+// Max logo file size (stored inline as a data URI in the DB).
+const MAX_LOGO_BYTES = 400 * 1024; // 400 KB
 
 const Settings = () => {
   const [departments, setDepartments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [editingId, setEditingId] = useState(null);
-  
+
   // Form State for Adding/Editing
   const [formData, setFormData] = useState({ name: '', description: '' });
 
+  // Company profile (payslip) state
+  const [company, setCompany] = useState({ company_name: '', company_address: '', logo_url: '' });
+  const [companyLoading, setCompanyLoading] = useState(true);
+  const [companySaving, setCompanySaving] = useState(false);
+  const [companySaved, setCompanySaved] = useState(false);
+
   useEffect(() => {
     fetchDepartments();
+    fetchCompany();
   }, []);
+
+  const fetchCompany = async () => {
+    try {
+      setCompanyLoading(true);
+      const { data, error } = await insforge.database
+        .from('company_settings')
+        .select('company_name, company_address, logo_url')
+        .eq('id', 1)
+        .single();
+      if (error) throw error;
+      if (data) {
+        setCompany({
+          company_name: data.company_name || '',
+          company_address: data.company_address || '',
+          logo_url: data.logo_url || ''
+        });
+      }
+    } catch (error) {
+      console.error('Error fetching company settings:', error.message);
+    } finally {
+      setCompanyLoading(false);
+    }
+  };
+
+  const handleLogoChange = (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = ''; // allow re-selecting the same file later
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      alert('Please select an image file (PNG, JPG, or SVG).');
+      return;
+    }
+    if (file.size > MAX_LOGO_BYTES) {
+      alert('Logo is too large. Please use an image under 400 KB.');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      setCompany(prev => ({ ...prev, logo_url: reader.result }));
+      setCompanySaved(false);
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleSaveCompany = async (e) => {
+    e.preventDefault();
+    try {
+      setCompanySaving(true);
+      setCompanySaved(false);
+      const payload = {
+        company_name: company.company_name.trim() || null,
+        company_address: company.company_address.trim() || null,
+        logo_url: company.logo_url || null,
+        updated_at: new Date().toISOString()
+      };
+      const { error } = await insforge.database
+        .from('company_settings')
+        .update(payload)
+        .eq('id', 1);
+      if (error) throw error;
+      setCompanySaved(true);
+    } catch (error) {
+      console.error('Error saving company settings:', error.message, error);
+      alert('Failed to save company profile: ' + (error.message || JSON.stringify(error)));
+    } finally {
+      setCompanySaving(false);
+    }
+  };
 
   const fetchDepartments = async () => {
     try {
@@ -78,6 +156,78 @@ const Settings = () => {
     <div className="container animate-fade-in">
       <div className="page-header">
         <h1 className="page-title"><SettingsIcon size={24} style={{display: 'inline', marginRight: '0.5rem', verticalAlign: 'text-bottom'}}/> System Settings</h1>
+      </div>
+
+      {/* Company Profile (shown on the payslip PDF output) */}
+      <div className="card" style={{marginBottom: '2rem'}}>
+        <div className="flex justify-between items-center" style={{marginBottom: '1rem', borderBottom: '1px solid var(--border-color)', paddingBottom: '1rem'}}>
+          <h2 className="card-title" style={{margin: 0, display: 'flex', alignItems: 'center', gap: '0.5rem'}}>
+            <Building2 size={20} /> Company Profile (Payslip)
+          </h2>
+        </div>
+
+        {companyLoading ? (
+          <div style={{textAlign: 'center', padding: '2rem', color: 'var(--text-muted)'}}>Loading company profile...</div>
+        ) : (
+          <form onSubmit={handleSaveCompany}>
+            <p style={{fontSize: '0.85rem', color: 'var(--text-muted)', marginTop: 0, marginBottom: '1rem'}}>
+              These details appear on the header of every printed payslip.
+            </p>
+            <div className="form-row">
+              <label className="form-label">Company Name</label>
+              <input
+                type="text"
+                className="form-control"
+                value={company.company_name}
+                onChange={e => { setCompany({...company, company_name: e.target.value}); setCompanySaved(false); }}
+                placeholder="e.g. PT. SAEKLINDO KARYA NUSANTARA"
+              />
+            </div>
+            <div className="form-row">
+              <label className="form-label">Company Address</label>
+              <textarea
+                className="form-control"
+                rows={2}
+                value={company.company_address}
+                onChange={e => { setCompany({...company, company_address: e.target.value}); setCompanySaved(false); }}
+                placeholder="Full company address..."
+              />
+            </div>
+            <div className="form-row">
+              <label className="form-label">Company Logo</label>
+              <div style={{display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap'}}>
+                <div style={{
+                  width: '160px', height: '64px', border: '1px solid var(--border-color)', borderRadius: '8px',
+                  display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff', overflow: 'hidden'
+                }}>
+                  {company.logo_url
+                    ? <img src={company.logo_url} alt="Company logo" style={{maxHeight: '52px', maxWidth: '150px', objectFit: 'contain'}} />
+                    : <span style={{fontSize: '0.75rem', color: 'var(--text-muted)'}}>No logo</span>}
+                </div>
+                <div style={{display: 'flex', gap: '0.5rem'}}>
+                  <label className="btn btn-secondary" style={{cursor: 'pointer', margin: 0}}>
+                    <Upload size={16} /> Upload Logo
+                    <input type="file" accept="image/*" onChange={handleLogoChange} style={{display: 'none'}} />
+                  </label>
+                  {company.logo_url && (
+                    <button type="button" className="btn btn-secondary" onClick={() => { setCompany({...company, logo_url: ''}); setCompanySaved(false); }}>
+                      <Trash2 size={16} /> Remove
+                    </button>
+                  )}
+                </div>
+              </div>
+              <span style={{fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.4rem', display: 'block'}}>
+                PNG/JPG/SVG, max 400 KB. Leave empty to use the default logo.
+              </span>
+            </div>
+            <div className="flex justify-end items-center gap-2" style={{marginTop: '1rem'}}>
+              {companySaved && <span style={{fontSize: '0.85rem', color: 'var(--success)'}}>Saved.</span>}
+              <button type="submit" className="btn btn-primary" disabled={companySaving}>
+                <Save size={16} /> {companySaving ? 'Saving...' : 'Save Company Profile'}
+              </button>
+            </div>
+          </form>
+        )}
       </div>
 
       <div className="card" style={{marginBottom: '2rem'}}>
