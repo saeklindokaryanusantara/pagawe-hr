@@ -361,10 +361,9 @@ const Payroll = () => {
     .slip{padding:36px 40px;max-width:820px;margin:0 auto}
     .slip + .slip{page-break-before:always}
     .ps-head{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:8px}
-    .ps-head img{height:46px;width:auto;object-fit:contain}
     .ps-title{flex:1;text-align:center;font-size:26px;font-weight:800;margin:0;color:#111827;letter-spacing:.3px}
-    .ps-brand{font-size:22px;font-weight:800;color:#1d4ed8}
-    .ps-brand small{display:block;font-size:9px;font-weight:600;letter-spacing:2px;color:#3b82f6}
+    .ps-company{font-size:22px;font-weight:800;color:#1d4ed8;letter-spacing:1px;white-space:nowrap}
+    .ps-logo img{height:44px;width:auto;object-fit:contain;display:block}
     hr.ps-rule{border:none;border-top:2px solid #111827;margin:14px 0}
     .ps-section{font-size:17px;font-weight:800;margin:0 0 10px;color:#111827}
     .kv{display:grid;grid-template-columns:150px 12px 1fr;font-size:13.5px;margin-bottom:6px}
@@ -389,7 +388,7 @@ const Payroll = () => {
   const buildSlip = (record) => {
     const emp = employeeById[String(record.employee_id)] || {};
     const t = rowTotals(record);
-    const logo = `${window.location.origin}/logo.png`;
+    const logo = `${window.location.origin}/logo-slip.png`;
     const account = emp.bank_account
       ? `${emp.bank_name ? emp.bank_name + ' - ' : ''}${emp.bank_account}`
       : '-';
@@ -413,9 +412,9 @@ const Payroll = () => {
     const edRow = ([label, val]) => `<div class="ed-row"><span>${label}</span><span class="amt">${formatRp(val)}</span></div>`;
     return `<div class="slip">
       <div class="ps-head">
-        <img src="${logo}" alt="Company Logo" onerror="this.style.display='none'" />
+        <div class="ps-company">SAEKLINDO</div>
         <h1 class="ps-title">Employee Payslip</h1>
-        <div class="ps-brand">Pagawe<small>CARE FOR YOURS</small></div>
+        <div class="ps-logo"><img src="${logo}" alt="Pagawe" onerror="this.parentNode.style.display='none'" /></div>
       </div>
       <hr class="ps-rule" />
 
