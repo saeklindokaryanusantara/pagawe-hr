@@ -122,6 +122,7 @@ CREATE TABLE payroll (
     deduction_kasbon NUMERIC NOT NULL DEFAULT 0,
     deduction_training NUMERIC NOT NULL DEFAULT 0,
     deduction_bpjs NUMERIC NOT NULL DEFAULT 0,
+    deduction_attendance NUMERIC NOT NULL DEFAULT 0,
     deduction_tax NUMERIC NOT NULL DEFAULT 0,
     deduction_other NUMERIC NOT NULL DEFAULT 0,
     deduction_other_notes TEXT,
