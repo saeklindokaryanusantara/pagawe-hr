@@ -491,7 +491,7 @@ const Employees = () => {
               </button>
             </div>
             
-            <form onSubmit={handleAddSubmit}>
+            <form onSubmit={handleAddSubmit} style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, overflow: 'hidden' }}>
               <div className="modal-body">
                 <div className="form-row">
                   <label className="form-label">Name *</label>
