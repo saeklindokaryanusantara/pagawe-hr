@@ -40,6 +40,7 @@ CREATE TABLE employees (
     position_allowance NUMERIC,
     bpjs_allowance NUMERIC,
     other_allowance NUMERIC,
+    bpjs_deduction NUMERIC,
     bank_name TEXT,
     bank_account TEXT,
     ptkp_status TEXT DEFAULT 'TK/0',

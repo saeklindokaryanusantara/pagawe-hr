@@ -183,7 +183,7 @@ const Payroll = () => {
     try {
       const { data, error } = await insforge.database
         .from('employees')
-        .select('id, name, email, position, department, salary, position_allowance, bpjs_allowance, other_allowance, bank_name, bank_account, ptkp_status, status')
+        .select('id, name, email, position, department, salary, position_allowance, bpjs_allowance, other_allowance, bpjs_deduction, bank_name, bank_account, ptkp_status, status')
         .order('name');
       if (error) throw error;
       if (data) setEmployees(data);
@@ -346,6 +346,7 @@ const Payroll = () => {
           if (emp.position_allowance != null && emp.position_allowance !== '') next.position_allowance = emp.position_allowance;
           if (emp.bpjs_allowance != null && emp.bpjs_allowance !== '') next.bpjs_allowance = emp.bpjs_allowance;
           if (emp.other_allowance != null && emp.other_allowance !== '') next.other_allowance = emp.other_allowance;
+          if (emp.bpjs_deduction != null && emp.bpjs_deduction !== '') next.deduction_bpjs = emp.bpjs_deduction;
         }
       }
       return next;
