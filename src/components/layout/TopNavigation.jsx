@@ -9,6 +9,7 @@ import {
   BarChart3,
   Wallet,
   Settings,
+  UserCircle,
   LogOut
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
@@ -58,26 +59,27 @@ const TopNavigation = () => {
               <BarChart3 size={18} />
               Reports
             </NavLink>
-            <NavLink to="/settings" className={({isActive}) => isActive ? "nav-link active" : "nav-link"}>
-              <Settings size={18} />
-              Settings
-            </NavLink>
           </div>
         </div>
 
         <div className="nav-right">
-          <div className="user-profile">
-            <span className="user-name" style={{ maxWidth: '120px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-              {user?.email || 'Admin'}
-            </span>
-            <span className="user-role">Administrator</span>
-          </div>
-          
+          <NavLink
+            to="/settings"
+            className={({isActive}) => isActive ? "nav-icon-action active" : "nav-icon-action"}
+            title="Settings"
+            aria-label="Settings"
+          >
+            <Settings size={20} />
+          </NavLink>
+
+          <span className="nav-icon-action nav-account" title={user?.email || 'Admin'} aria-label={user?.email || 'Admin'}>
+            <UserCircle size={20} />
+          </span>
+
           <div className="nav-right-divider"></div>
-          
-          <button className="logout-btn" onClick={handleLogout}>
-            <LogOut size={18} />
-            Logout
+
+          <button className="nav-icon-action" onClick={handleLogout} title="Logout" aria-label="Logout">
+            <LogOut size={20} />
           </button>
         </div>
       </div>
