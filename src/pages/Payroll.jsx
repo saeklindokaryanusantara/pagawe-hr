@@ -54,8 +54,10 @@ const Payroll = () => {
   const [employees, setEmployees] = useState([]);
   const [projects, setProjects] = useState([]);
   const [assignments, setAssignments] = useState([]);
+  const [companySettings, setCompanySettings] = useState(null);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
+  const [projectFilter, setProjectFilter] = useState(''); // '', '__head_office__', or a project id
 
   // Modal state
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -67,6 +69,7 @@ const Payroll = () => {
     fetchEmployees();
     fetchProjects();
     fetchAssignments();
+    fetchCompanySettings();
   }, []);
 
   useEffect(() => {
@@ -132,6 +135,20 @@ const Payroll = () => {
     }
   };
 
+  const fetchCompanySettings = async () => {
+    try {
+      const { data, error } = await insforge.database
+        .from('company_settings')
+        .select('company_name, company_address, logo_url')
+        .eq('id', 1)
+        .single();
+      if (error) throw error;
+      if (data) setCompanySettings(data);
+    } catch (e) {
+      console.error('Error fetching company settings:', e.message);
+    }
+  };
+
   const fetchPayroll = async () => {
     try {
       setLoading(true);
@@ -157,6 +174,24 @@ const Payroll = () => {
   }, [employees]);
 
   const getEmpName = (id) => employeeById[String(id)]?.name || 'Unknown';
+
+  // employee_id -> Set of project_ids they are assigned to (for the project filter).
+  const projectsByEmployee = useMemo(() => {
+    const map = {};
+    assignments.forEach(a => {
+      const k = String(a.employee_id);
+      (map[k] || (map[k] = new Set())).add(String(a.project_id));
+    });
+    return map;
+  }, [assignments]);
+
+  // Does a payroll record match the current project filter?
+  const matchesProjectFilter = (record) => {
+    if (!projectFilter) return true;
+    const set = projectsByEmployee[String(record.employee_id)];
+    if (projectFilter === '__head_office__') return !set || set.size === 0;
+    return set ? set.has(String(projectFilter)) : false;
+  };
 
   // Employees still available to add for this period (no existing record),
   // optionally narrowed to those assigned to the selected project.
@@ -362,8 +397,8 @@ const Payroll = () => {
     .slip + .slip{page-break-before:always}
     .ps-head{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:8px}
     .ps-title{flex:1;text-align:center;font-size:26px;font-weight:800;margin:0;color:#111827;letter-spacing:.3px}
-    .ps-company{font-size:22px;font-weight:800;color:#1d4ed8;letter-spacing:1px;white-space:nowrap}
-    .ps-logo img{height:44px;width:auto;object-fit:contain;display:block}
+    .ps-company{font-size:18px;font-weight:800;color:#1d4ed8;letter-spacing:.5px;max-width:240px;line-height:1.15}
+    .ps-logo img{height:44px;width:auto;max-width:220px;object-fit:contain;display:block}
     hr.ps-rule{border:none;border-top:2px solid #111827;margin:14px 0}
     .ps-section{font-size:17px;font-weight:800;margin:0 0 10px;color:#111827}
     .kv{display:grid;grid-template-columns:150px 12px 1fr;font-size:13.5px;margin-bottom:6px}
@@ -388,7 +423,14 @@ const Payroll = () => {
   const buildSlip = (record) => {
     const emp = employeeById[String(record.employee_id)] || {};
     const t = rowTotals(record);
-    const logo = `${window.location.origin}/logo-slip.png`;
+    const pagaweLogo = `${window.location.origin}/logo-slip.png`;
+    // Company profile comes from System Settings, falling back to the defaults.
+    const companyName = companySettings?.company_name || COMPANY.name;
+    const companyAddress = companySettings?.company_address || COMPANY.address;
+    const companyLogo = companySettings?.logo_url || '';
+    const companyMark = companyLogo
+      ? `<div class="ps-logo"><img src="${companyLogo}" alt="Company logo" onerror="this.parentNode.style.display='none'" /></div>`
+      : `<div class="ps-company">${companyName}</div>`;
     const account = emp.bank_account
       ? `${emp.bank_name ? emp.bank_name + ' - ' : ''}${emp.bank_account}`
       : '-';
@@ -412,15 +454,15 @@ const Payroll = () => {
     const edRow = ([label, val]) => `<div class="ed-row"><span>${label}</span><span class="amt">${formatRp(val)}</span></div>`;
     return `<div class="slip">
       <div class="ps-head">
-        <div class="ps-company">SAEKLINDO</div>
+        ${companyMark}
         <h1 class="ps-title">Employee Payslip</h1>
-        <div class="ps-logo"><img src="${logo}" alt="Pagawe" onerror="this.parentNode.style.display='none'" /></div>
+        <div class="ps-logo"><img src="${pagaweLogo}" alt="Pagawe" onerror="this.parentNode.style.display='none'" /></div>
       </div>
       <hr class="ps-rule" />
 
       <div class="ps-section">Company Profile</div>
-      ${kv('Company Name', COMPANY.name)}
-      ${kv('Company Address', COMPANY.address)}
+      ${kv('Company Name', companyName)}
+      ${kv('Company Address', companyAddress)}
       <hr class="ps-thin" />
 
       <div class="ps-section">Employee</div>
@@ -477,7 +519,8 @@ const Payroll = () => {
   // Print all payslips for the selected period (respecting the search filter) in one document.
   const handlePrintAll = () => {
     const list = records.filter(r =>
-      getEmpName(r.employee_id).toLowerCase().includes(searchTerm.toLowerCase())
+      getEmpName(r.employee_id).toLowerCase().includes(searchTerm.toLowerCase()) &&
+      matchesProjectFilter(r)
     );
     if (list.length === 0) {
       alert('No payslips to print for this period.');
@@ -490,7 +533,8 @@ const Payroll = () => {
   };
 
   const filteredRecords = records.filter(r =>
-    getEmpName(r.employee_id).toLowerCase().includes(searchTerm.toLowerCase())
+    getEmpName(r.employee_id).toLowerCase().includes(searchTerm.toLowerCase()) &&
+    matchesProjectFilter(r)
   );
 
   const yearOptions = [];
@@ -540,6 +584,13 @@ const Payroll = () => {
             </select>
             <select className="filter-select" value={periodYear} onChange={e => setPeriodYear(Number(e.target.value))}>
               {yearOptions.map(y => <option key={y} value={y}>{y}</option>)}
+            </select>
+            <select className="filter-select" value={projectFilter} onChange={e => setProjectFilter(e.target.value)}>
+              <option value="">All Projects</option>
+              <option value="__head_office__">Head Office</option>
+              {projects.map(p => (
+                <option key={p.id} value={p.id}>{p.project_name}</option>
+              ))}
             </select>
           </div>
         </div>
