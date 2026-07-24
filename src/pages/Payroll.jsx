@@ -230,11 +230,16 @@ const Payroll = () => {
     });
   };
 
-  // Overtime allowance auto-calculated from overtime hours.
-  // Common Indonesian formula: hourly wage = basic salary / 173.
+  // Overtime allowance auto-calculated from overtime hours AND overtime days.
+  //   hourly wage = basic salary / 173  (common Indonesian formula)
+  //   daily wage  = basic salary / work days
+  //   allowance   = hourly * overtime hours + daily * overtime days
   const handleAutoOvertime = () => {
-    const hourly = num(formData.basic_salary) / 173;
-    const estimate = Math.round(hourly * num(formData.overtime_hours));
+    const basic = num(formData.basic_salary);
+    const workDays = num(formData.work_days) || DEFAULT_WORK_DAYS;
+    const hourly = basic / 173;
+    const daily = workDays > 0 ? basic / workDays : 0;
+    const estimate = Math.round(hourly * num(formData.overtime_hours) + daily * num(formData.overtime_days));
     setFormData(prev => ({ ...prev, overtime_allowance: estimate }));
   };
 
@@ -640,7 +645,7 @@ const Payroll = () => {
                   <div>
                     <label className="form-label" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                       <span>Overtime Allowance</span>
-                      <button type="button" onClick={handleAutoOvertime} title="Auto-calculate from overtime hours (basic salary / 173 × hours)"
+                      <button type="button" onClick={handleAutoOvertime} title="Auto: (Basic Salary ÷ 173 × Overtime Hours) + (Basic Salary ÷ Work Days × Overtime Days)"
                         style={autoBtnStyle}>
                         <Calculator size={13} /> Auto
                       </button>
