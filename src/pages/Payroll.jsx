@@ -8,14 +8,16 @@ const MONTHS = [
   'July', 'August', 'September', 'October', 'November', 'December'
 ];
 
+const DEFAULT_WORK_DAYS = 26;
+
 const EARNING_FIELDS = ['basic_salary', 'position_allowance', 'overtime_allowance', 'bpjs_allowance'];
-const DEDUCTION_FIELDS = ['deduction_kasbon', 'deduction_training', 'deduction_bpjs', 'deduction_tax', 'deduction_other'];
+const DEDUCTION_FIELDS = ['deduction_kasbon', 'deduction_training', 'deduction_bpjs', 'deduction_attendance', 'deduction_tax', 'deduction_other'];
 
 const emptyForm = {
   project_id: '', // filter helper only — not stored in the payroll table
   employee_id: '',
-  work_days: 0,
-  present_days: 0,
+  work_days: DEFAULT_WORK_DAYS,
+  present_days: 0, // auto-computed = work_days - sick - permit - absent
   sick_days: 0,
   permit_days: 0,
   absent_days: 0,
@@ -28,6 +30,7 @@ const emptyForm = {
   deduction_kasbon: 0,
   deduction_training: 0,
   deduction_bpjs: 0,
+  deduction_attendance: 0, // auto-computed from permit + absent
   deduction_tax: 0,
   deduction_other: 0,
   deduction_other_notes: ''
@@ -70,6 +73,25 @@ const Payroll = () => {
     fetchPayroll();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [periodMonth, periodYear]);
+
+  // Auto-compute Present days and the attendance deduction from the inputs.
+  // Present = Work Days − Sick − Permit − Absent.
+  // Attendance Deduction = (Basic Salary ÷ Work Days) × (Permit + Absent). Sick is not deducted.
+  useEffect(() => {
+    const workDays = num(formData.work_days);
+    const present = Math.max(
+      0,
+      workDays - num(formData.sick_days) - num(formData.permit_days) - num(formData.absent_days)
+    );
+    const attendanceDeduction = workDays > 0
+      ? Math.round((num(formData.basic_salary) / workDays) * (num(formData.permit_days) + num(formData.absent_days)))
+      : 0;
+    setFormData(prev => {
+      if (num(prev.present_days) === present && num(prev.deduction_attendance) === attendanceDeduction) return prev;
+      return { ...prev, present_days: present, deduction_attendance: attendanceDeduction };
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [formData.work_days, formData.sick_days, formData.permit_days, formData.absent_days, formData.basic_salary]);
 
   const fetchEmployees = async () => {
     try {
@@ -247,6 +269,7 @@ const Payroll = () => {
       deduction_kasbon: num(formData.deduction_kasbon),
       deduction_training: num(formData.deduction_training),
       deduction_bpjs: num(formData.deduction_bpjs),
+      deduction_attendance: num(formData.deduction_attendance),
       deduction_tax: num(formData.deduction_tax),
       deduction_other: num(formData.deduction_other),
       deduction_other_notes: num(formData.deduction_other) > 0 ? formData.deduction_other_notes.trim() : null
@@ -292,7 +315,7 @@ const Payroll = () => {
     const headers = [
       'Name', 'Period', 'Work Days', 'Present', 'Sick', 'Permit', 'Absent', 'Overtime Hours', 'Overtime Days',
       'Basic Salary', 'Position Allowance', 'Overtime Allowance', 'BPJS Allowance', 'Total Earnings',
-      'Cash Advance', 'Training Deduction', 'BPJS Deduction', 'Tax (PPH21)', 'Other Deduction', 'Other Deduction Notes',
+      'Cash Advance', 'Training Deduction', 'BPJS Deduction', 'Attendance Deduction', 'Tax (PPH21)', 'Other Deduction', 'Other Deduction Notes',
       'Total Deductions', 'Net Pay (THP)'
     ];
     const rows = records.map(r => {
@@ -301,7 +324,7 @@ const Payroll = () => {
         getEmpName(r.employee_id), `${MONTHS[periodMonth - 1]} ${periodYear}`,
         r.work_days, r.present_days, r.sick_days, r.permit_days, r.absent_days, r.overtime_hours, r.overtime_days,
         r.basic_salary, r.position_allowance, r.overtime_allowance, r.bpjs_allowance, t.earnings,
-        r.deduction_kasbon, r.deduction_training, r.deduction_bpjs, r.deduction_tax, r.deduction_other, r.deduction_other_notes || '',
+        r.deduction_kasbon, r.deduction_training, r.deduction_bpjs, r.deduction_attendance, r.deduction_tax, r.deduction_other, r.deduction_other_notes || '',
         t.deductions, t.net
       ];
     });
@@ -347,6 +370,7 @@ const Payroll = () => {
       ['Cash Advance', record.deduction_kasbon],
       ['Training Deduction', record.deduction_training],
       ['BPJS Deduction', record.deduction_bpjs],
+      ['Attendance Deduction', record.deduction_attendance],
       ['Tax (PPH21)', record.deduction_tax],
       ['Other Deduction', record.deduction_other]
     ];
@@ -598,12 +622,12 @@ const Payroll = () => {
                 {/* Section A: Attendance Summary */}
                 <SectionTitle>A. Attendance Summary</SectionTitle>
                 <div style={grid3}>
-                  <NumField label="Work Days" value={formData.work_days} onChange={v => handleFieldChange('work_days', v)} />
-                  <NumField label="Present" value={formData.present_days} onChange={v => handleFieldChange('present_days', v)} />
+                  <NumField label="Work Days" value={formData.work_days} onChange={v => handleFieldChange('work_days', v)} hint="Default 26, editable" />
+                  <NumField label="Present (auto)" value={formData.present_days} readOnly hint="Work Days − Sick − Permit − Absent" />
+                  <div />
                   <NumField label="Sick" value={formData.sick_days} onChange={v => handleFieldChange('sick_days', v)} />
                   <NumField label="Permit" value={formData.permit_days} onChange={v => handleFieldChange('permit_days', v)} />
                   <NumField label="Absent" value={formData.absent_days} onChange={v => handleFieldChange('absent_days', v)} />
-                  <div />
                   <NumField label="Overtime Hours" value={formData.overtime_hours} onChange={v => handleFieldChange('overtime_hours', v)} step="0.5" />
                   <NumField label="Overtime Days" value={formData.overtime_days} onChange={v => handleFieldChange('overtime_days', v)} step="0.5" />
                 </div>
@@ -633,6 +657,7 @@ const Payroll = () => {
                   <NumField label="Cash Advance" value={formData.deduction_kasbon} onChange={v => handleFieldChange('deduction_kasbon', v)} rp />
                   <NumField label="Training Deduction" value={formData.deduction_training} onChange={v => handleFieldChange('deduction_training', v)} rp />
                   <NumField label="BPJS Deduction" value={formData.deduction_bpjs} onChange={v => handleFieldChange('deduction_bpjs', v)} rp />
+                  <NumField label="Attendance Deduction" value={formData.deduction_attendance} rp readOnly hint="Auto: (Basic Salary ÷ Work Days) × (Permit + Absent)" />
                   <NumField label="Tax (PPH21)" value={formData.deduction_tax} onChange={v => handleFieldChange('deduction_tax', v)} rp />
                   <NumField label="Other Deduction" value={formData.deduction_other} onChange={v => handleFieldChange('deduction_other', v)} rp />
                 </div>
@@ -702,7 +727,7 @@ const SectionTitle = ({ children }) => (
   }}>{children}</div>
 );
 
-const NumField = ({ label, value, onChange, rp, step }) => (
+const NumField = ({ label, value, onChange, rp, step, readOnly, hint }) => (
   <div className="form-row" style={{ marginBottom: '0.5rem' }}>
     <label className="form-label">{label}{rp && <span style={{ color: 'var(--text-muted)', fontWeight: 400 }}> (Rp)</span>}</label>
     <input
@@ -711,8 +736,12 @@ const NumField = ({ label, value, onChange, rp, step }) => (
       step={step || '1'}
       className="form-control"
       value={value}
-      onChange={e => onChange(e.target.value)}
+      readOnly={readOnly}
+      disabled={readOnly}
+      onChange={readOnly ? undefined : e => onChange(e.target.value)}
+      style={readOnly ? { backgroundColor: '#f3f4f6', color: 'var(--text-muted)' } : undefined}
     />
+    {hint && <span style={{ display: 'block', fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>{hint}</span>}
   </div>
 );
 

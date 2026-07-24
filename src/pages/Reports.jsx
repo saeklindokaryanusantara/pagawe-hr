@@ -11,7 +11,7 @@ const COLORS = ['#2563eb', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899'
 
 const MONTHS_ID = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 const PAYROLL_EARNINGS = ['basic_salary', 'position_allowance', 'overtime_allowance', 'bpjs_allowance'];
-const PAYROLL_DEDUCTIONS = ['deduction_kasbon', 'deduction_training', 'deduction_bpjs', 'deduction_tax', 'deduction_other'];
+const PAYROLL_DEDUCTIONS = ['deduction_kasbon', 'deduction_training', 'deduction_bpjs', 'deduction_attendance', 'deduction_tax', 'deduction_other'];
 const sumFields = (obj, fields) => fields.reduce((acc, f) => acc + (Number(obj[f]) || 0), 0);
 const formatRp = (v) => 'Rp ' + (Number(v) || 0).toLocaleString('id-ID');
 
