@@ -3,6 +3,14 @@ import { Search, Plus, Building2, Edit2, Trash2, Mail, Phone, X } from 'lucide-r
 import { insforge } from '../lib/insforge';
 import './Pages.css';
 
+// Industry Type options for the Add/Edit Client form.
+const INDUSTRY_TYPES = [
+  'Instansi POLRI',
+  'Kementerian & Lembaga',
+  'Lembaga Peradilan',
+  'Instansi Daerah & Lainnya'
+];
+
 const Clients = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [clients, setClients] = useState([]);
@@ -281,14 +289,20 @@ const Clients = () => {
                 <div style={{display: 'flex', gap: '1rem'}}>
                   <div className="form-row" style={{flex: 1}}>
                     <label className="form-label">Industry Type</label>
-                    <input 
-                      type="text" 
-                      name="company_type" 
-                      className="form-control" 
-                      value={formData.company_type} 
-                      onChange={handleChange} 
-                      placeholder="e.g. Manufacturing, Mining"
-                    />
+                    <select
+                      name="company_type"
+                      className="form-control"
+                      value={formData.company_type}
+                      onChange={handleChange}
+                    >
+                      <option value="">-- Select Industry Type --</option>
+                      {INDUSTRY_TYPES.map(type => (
+                        <option key={type} value={type}>{type}</option>
+                      ))}
+                      {formData.company_type && !INDUSTRY_TYPES.includes(formData.company_type) && (
+                        <option value={formData.company_type}>{formData.company_type}</option>
+                      )}
+                    </select>
                   </div>
                   
                   <div className="form-row" style={{flex: 1}}>
