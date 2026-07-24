@@ -37,6 +37,10 @@ CREATE TABLE employees (
     department TEXT NOT NULL,
     hire_date DATE,
     salary NUMERIC,
+    position_allowance NUMERIC,
+    bpjs_allowance NUMERIC,
+    bank_name TEXT,
+    bank_account TEXT,
     status employee_status NOT NULL DEFAULT 'Active',
     assignment_type assignment_type,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
