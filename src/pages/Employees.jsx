@@ -4,6 +4,18 @@ import { Search, Plus, Edit2, Eye, Trash2, Download, Upload, X } from 'lucide-re
 import { insforge } from '../lib/insforge';
 import './Pages.css';
 
+// PTKP status options (used for automatic PPh21 / TER calculation in Payroll).
+const PTKP_OPTIONS = [
+  { value: 'TK/0', label: 'TK/0 — Single, no dependents' },
+  { value: 'TK/1', label: 'TK/1 — Single, 1 dependent' },
+  { value: 'TK/2', label: 'TK/2 — Single, 2 dependents' },
+  { value: 'TK/3', label: 'TK/3 — Single, 3 dependents' },
+  { value: 'K/0', label: 'K/0 — Married, no dependents' },
+  { value: 'K/1', label: 'K/1 — Married, 1 dependent' },
+  { value: 'K/2', label: 'K/2 — Married, 2 dependents' },
+  { value: 'K/3', label: 'K/3 — Married, 3 dependents' }
+];
+
 const Employees = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
@@ -36,6 +48,7 @@ const Employees = () => {
     bpjs_allowance: '',
     bank_name: '',
     bank_account: '',
+    ptkp_status: 'TK/0',
     project_id: ''
   });
 
@@ -250,12 +263,13 @@ const Employees = () => {
         bpjs_allowance: employee.bpjs_allowance ?? '',
         bank_name: employee.bank_name || '',
         bank_account: employee.bank_account || '',
+        ptkp_status: employee.ptkp_status || 'TK/0',
         project_id: employee.project_id || ''
       });
     } else {
       setEditingId(null);
       setFormData({
-        name: '', email: '', phone: '', position: '', department: '', status: 'Active', assignment_type: 'Regular', salary: '', position_allowance: '', bpjs_allowance: '', bank_name: '', bank_account: '', project_id: ''
+        name: '', email: '', phone: '', position: '', department: '', status: 'Active', assignment_type: 'Regular', salary: '', position_allowance: '', bpjs_allowance: '', bank_name: '', bank_account: '', ptkp_status: 'TK/0', project_id: ''
       });
     }
     setIsModalOpen(true);
@@ -568,6 +582,15 @@ const Employees = () => {
                     <label className="form-label">Account Number</label>
                     <input type="text" className="form-control" value={formData.bank_account} onChange={e => setFormData({...formData, bank_account: e.target.value})} placeholder="e.g. 1234567890" />
                   </div>
+                </div>
+                <div className="form-row">
+                  <label className="form-label">PTKP Status (Tax)</label>
+                  <select className="form-control" value={formData.ptkp_status} onChange={e => setFormData({...formData, ptkp_status: e.target.value})}>
+                    {PTKP_OPTIONS.map(o => (
+                      <option key={o.value} value={o.value}>{o.label}</option>
+                    ))}
+                  </select>
+                  <span style={{fontSize: '0.75rem', color: 'var(--text-muted)'}}>Used to auto-calculate PPh 21 (TER) in Payroll.</span>
                 </div>
                 {formData.assignment_type === 'Project-based' && (
                   <div className="form-row" style={{marginTop: '-0.5rem'}}>

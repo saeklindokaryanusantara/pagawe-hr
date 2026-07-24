@@ -41,6 +41,7 @@ CREATE TABLE employees (
     bpjs_allowance NUMERIC,
     bank_name TEXT,
     bank_account TEXT,
+    ptkp_status TEXT DEFAULT 'TK/0',
     status employee_status NOT NULL DEFAULT 'Active',
     assignment_type assignment_type,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
