@@ -8,6 +8,7 @@ const Employees = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [departmentFilter, setDepartmentFilter] = useState('');
+  const [projectFilter, setProjectFilter] = useState('');
   const [employees, setEmployees] = useState([]);
   const [loading, setLoading] = useState(true);
   
@@ -99,15 +100,22 @@ const Employees = () => {
 
   const fetchProjects = async () => {
     try {
+      // Fetch all projects (not just Active) so we can resolve names for any assignment.
       const { data, error } = await insforge
         .database.from('projects')
-        .select('id, project_name')
-        .eq('status', 'Active');
+        .select('id, project_name, status')
+        .order('project_name');
       if (error) throw error;
       if (data) setProjects(data);
     } catch (error) {
       console.error('Error fetching projects:', error.message);
     }
+  };
+
+  const getProjectName = (projectId) => {
+    if (!projectId) return null;
+    const p = projects.find(pr => String(pr.id) === String(projectId));
+    return p ? p.project_name : null;
   };
 
   const getStatusBadge = (status) => {
@@ -308,7 +316,12 @@ const Employees = () => {
     const matchesSearch = emp.name.toLowerCase().includes(searchTerm.toLowerCase());
     const matchesStatus = statusFilter === '' || emp.status === statusFilter;
     const matchesDepartment = departmentFilter === '' || emp.department === departmentFilter;
-    return matchesSearch && matchesStatus && matchesDepartment;
+    const matchesProject =
+      projectFilter === '' ||
+      (projectFilter === '__none__'
+        ? !emp.project_id
+        : String(emp.project_id) === String(projectFilter));
+    return matchesSearch && matchesStatus && matchesDepartment && matchesProject;
   });
 
   const uniqueDepartments = [...new Set(employees.map(e => e.department).filter(Boolean))].sort();
@@ -358,6 +371,13 @@ const Employees = () => {
               <option key={dept} value={dept}>{dept}</option>
             ))}
           </select>
+          <select className="filter-select" value={projectFilter} onChange={e => setProjectFilter(e.target.value)}>
+            <option value="">All Projects</option>
+            <option value="__none__">— No Project —</option>
+            {projects.map(p => (
+              <option key={p.id} value={p.id}>{p.project_name}</option>
+            ))}
+          </select>
         </div>
       </div>
 
@@ -367,6 +387,7 @@ const Employees = () => {
             <tr>
               <th>Name</th>
               <th>Position & Dept</th>
+              <th>Project</th>
               <th>Status</th>
               <th>Assignment Type</th>
               <th style={{textAlign: 'right'}}>Actions</th>
@@ -374,9 +395,9 @@ const Employees = () => {
           </thead>
           <tbody>
             {loading ? (
-              <tr><td colSpan="5" style={{textAlign: 'center', padding: '2rem'}}>Loading employees...</td></tr>
+              <tr><td colSpan="6" style={{textAlign: 'center', padding: '2rem'}}>Loading employees...</td></tr>
             ) : filteredEmployees.length === 0 ? (
-              <tr><td colSpan="5" style={{textAlign: 'center', padding: '2rem'}}>Tidak ada data karyawan ditemukan.</td></tr>
+              <tr><td colSpan="6" style={{textAlign: 'center', padding: '2rem'}}>No employees found.</td></tr>
             ) : filteredEmployees.map(emp => (
               <tr key={emp.id}>
                 <td>
@@ -393,6 +414,11 @@ const Employees = () => {
                     <span className="font-medium">{emp.position}</span>
                     <span className="text-muted">{emp.department}</span>
                   </div>
+                </td>
+                <td>
+                  {getProjectName(emp.project_id)
+                    ? <span className="badge badge-blue">{getProjectName(emp.project_id)}</span>
+                    : <span className="text-muted">—</span>}
                 </td>
                 <td>{getStatusBadge(emp.status)}</td>
                 <td>{emp.assignment_type}</td>
@@ -515,7 +541,7 @@ const Employees = () => {
                     <label className="form-label" style={{color: 'var(--primary-blue)'}}>Assign to Active Project</label>
                     <select className="form-control" value={formData.project_id} onChange={e => setFormData({...formData, project_id: e.target.value})} required={formData.assignment_type === 'Project-based' && !editingId}>
                       <option value="">-- Select Project --</option>
-                      {projects.map(p => (
+                      {projects.filter(p => p.status === 'Active').map(p => (
                         <option key={p.id} value={p.id}>{p.project_name}</option>
                       ))}
                     </select>
