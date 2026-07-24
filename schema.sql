@@ -39,6 +39,7 @@ CREATE TABLE employees (
     salary NUMERIC,
     position_allowance NUMERIC,
     bpjs_allowance NUMERIC,
+    other_allowance NUMERIC,
     bank_name TEXT,
     bank_account TEXT,
     ptkp_status TEXT DEFAULT 'TK/0',
@@ -123,6 +124,7 @@ CREATE TABLE payroll (
     position_allowance NUMERIC NOT NULL DEFAULT 0,
     overtime_allowance NUMERIC NOT NULL DEFAULT 0,
     bpjs_allowance NUMERIC NOT NULL DEFAULT 0,
+    other_allowance NUMERIC NOT NULL DEFAULT 0,
     -- C. Komponen Potongan (Deductions)
     deduction_kasbon NUMERIC NOT NULL DEFAULT 0,
     deduction_training NUMERIC NOT NULL DEFAULT 0,

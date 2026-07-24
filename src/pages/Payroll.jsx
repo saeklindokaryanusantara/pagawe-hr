@@ -10,7 +10,7 @@ const MONTHS = [
 
 const DEFAULT_WORK_DAYS = 26;
 
-const EARNING_FIELDS = ['basic_salary', 'position_allowance', 'overtime_allowance', 'bpjs_allowance'];
+const EARNING_FIELDS = ['basic_salary', 'position_allowance', 'overtime_allowance', 'bpjs_allowance', 'other_allowance'];
 const DEDUCTION_FIELDS = ['deduction_kasbon', 'deduction_training', 'deduction_bpjs', 'deduction_attendance', 'deduction_tax', 'deduction_other'];
 
 // --- PPh 21 monthly withholding via TER (Tarif Efektif Rata-rata) ---
@@ -71,6 +71,25 @@ const terRate = (ptkpStatus, monthlyGross) => {
   return 0.34;
 };
 
+// Annual PTKP amount (Rp) by status — used by the December recalculation.
+const PTKP_AMOUNTS = {
+  'TK/0': 54000000, 'TK/1': 58500000, 'TK/2': 63000000, 'TK/3': 67500000,
+  'K/0': 58500000, 'K/1': 63000000, 'K/2': 67500000, 'K/3': 72000000
+};
+
+// Progressive annual PPh 21 (Pasal 17 ayat 1a UU PPh) on taxable income (PKP).
+const progressivePph21 = (pkp) => {
+  const brackets = [
+    [60000000, 0.05], [250000000, 0.15], [500000000, 0.25], [5000000000, 0.30], [Infinity, 0.35]
+  ];
+  let tax = 0, prev = 0;
+  for (const [cap, rate] of brackets) {
+    if (pkp > cap) { tax += (cap - prev) * rate; prev = cap; }
+    else { tax += (pkp - prev) * rate; break; }
+  }
+  return tax;
+};
+
 const emptyForm = {
   project_id: '', // filter helper only — not stored in the payroll table
   employee_id: '',
@@ -85,6 +104,7 @@ const emptyForm = {
   position_allowance: 0,
   overtime_allowance: 0,
   bpjs_allowance: 0,
+  other_allowance: 0,
   deduction_kasbon: 0,
   deduction_training: 0,
   deduction_bpjs: 0,
@@ -159,7 +179,7 @@ const Payroll = () => {
     try {
       const { data, error } = await insforge.database
         .from('employees')
-        .select('id, name, email, position, department, salary, position_allowance, bpjs_allowance, bank_name, bank_account, ptkp_status, status')
+        .select('id, name, email, position, department, salary, position_allowance, bpjs_allowance, other_allowance, bank_name, bank_account, ptkp_status, status')
         .order('name');
       if (error) throw error;
       if (data) setEmployees(data);
@@ -321,6 +341,7 @@ const Payroll = () => {
           if (emp.salary != null && emp.salary !== '') next.basic_salary = emp.salary;
           if (emp.position_allowance != null && emp.position_allowance !== '') next.position_allowance = emp.position_allowance;
           if (emp.bpjs_allowance != null && emp.bpjs_allowance !== '') next.bpjs_allowance = emp.bpjs_allowance;
+          if (emp.other_allowance != null && emp.other_allowance !== '') next.other_allowance = emp.other_allowance;
         }
       }
       return next;
@@ -340,10 +361,11 @@ const Payroll = () => {
     setFormData(prev => ({ ...prev, overtime_allowance: estimate }));
   };
 
-  // PPh 21 auto-calculation via TER (monthly method, PMK 168/2023):
-  //   PPh21 = effective rate (by PTKP category + monthly gross) × monthly gross.
-  // Monthly gross = all earnings (basic + position + overtime + BPJS allowance).
-  const handleAutoTax = () => {
+  // PPh 21 auto-calculation. Month-aware per PMK 168/2023:
+  //   Jan–Nov  -> monthly TER: PPh21 = effective rate × monthly gross.
+  //   December -> annual recalculation (Pasal 17): annual PPh21 − amount already
+  //               withheld Jan–Nov. Monthly gross = all earnings.
+  const handleAutoTax = async () => {
     if (!formData.employee_id) {
       alert('Please select an employee first.');
       return;
@@ -351,16 +373,56 @@ const Payroll = () => {
     const emp = employeeById[String(formData.employee_id)];
     const ptkp = emp?.ptkp_status || 'TK/0';
     const gross = sumFields(formData, EARNING_FIELDS);
-    const rate = terRate(ptkp, gross);
-    const tax = Math.round(gross * rate);
-    if (periodMonth === 12) {
-      const ok = window.confirm(
-        'December is the last masa and should use the annual (progressive) recalculation, not the monthly TER rate. ' +
-        'Apply the monthly TER estimate anyway?'
-      );
-      if (!ok) return;
+
+    // Jan–Nov: monthly TER.
+    if (periodMonth !== 12) {
+      const rate = terRate(ptkp, gross);
+      setFormData(prev => ({ ...prev, deduction_tax: Math.round(gross * rate) }));
+      return;
     }
-    setFormData(prev => ({ ...prev, deduction_tax: tax }));
+
+    // December: annual progressive recalculation. Pull the Jan–Nov records for
+    // this employee/year (gross earned + PPh21 already withheld).
+    try {
+      const { data, error } = await insforge.database
+        .from('payroll')
+        .select('*')
+        .eq('employee_id', formData.employee_id)
+        .eq('period_year', periodYear)
+        .neq('period_month', 12);
+      if (error) throw error;
+      const prior = data || [];
+      const priorGross = prior.reduce((a, r) => a + sumFields(r, EARNING_FIELDS), 0);
+      const priorTax = prior.reduce((a, r) => a + num(r.deduction_tax), 0);
+
+      const annualGross = priorGross + gross; // + December gross from the form
+      const biayaJabatan = Math.min(0.05 * annualGross, 6000000); // 5%, max Rp 6jt/yr
+      const neto = annualGross - biayaJabatan; // pension/JHT not subtracted (by choice)
+      const ptkpAmount = PTKP_AMOUNTS[ptkp] || PTKP_AMOUNTS['TK/0'];
+      const pkp = Math.max(0, Math.floor((neto - ptkpAmount) / 1000) * 1000); // round down to 1000
+      const annualTax = Math.round(progressivePph21(pkp));
+      const decemberTax = annualTax - priorTax;
+
+      const summary =
+        'December — annual PPh 21 recalculation (Pasal 17):\n' +
+        `• Months found Jan–Nov: ${prior.length}\n` +
+        `• Annual gross: ${formatRp(annualGross)}\n` +
+        `• Biaya jabatan: ${formatRp(Math.round(biayaJabatan))}\n` +
+        `• PTKP (${ptkp}): ${formatRp(ptkpAmount)}\n` +
+        `• PKP: ${formatRp(pkp)}\n` +
+        `• Annual PPh 21: ${formatRp(annualTax)}\n` +
+        `• Withheld Jan–Nov: ${formatRp(priorTax)}\n` +
+        `• December PPh 21: ${formatRp(decemberTax)}\n\n` +
+        (decemberTax < 0
+          ? 'Result is negative (over-withheld → to be refunded). It will be set to 0; handle the refund separately.\n\n'
+          : '') +
+        'Apply this to the Tax (PPh 21) field?';
+      if (!window.confirm(summary)) return;
+      setFormData(prev => ({ ...prev, deduction_tax: Math.max(0, decemberTax) }));
+    } catch (e) {
+      console.error('December recalculation failed:', e.message);
+      alert('Failed to load Jan–Nov payroll for the annual recalculation: ' + e.message);
+    }
   };
 
   const handleSubmit = async (e) => {
@@ -391,6 +453,7 @@ const Payroll = () => {
       position_allowance: num(formData.position_allowance),
       overtime_allowance: num(formData.overtime_allowance),
       bpjs_allowance: num(formData.bpjs_allowance),
+      other_allowance: num(formData.other_allowance),
       deduction_kasbon: num(formData.deduction_kasbon),
       deduction_training: num(formData.deduction_training),
       deduction_bpjs: num(formData.deduction_bpjs),
@@ -439,7 +502,7 @@ const Payroll = () => {
     }
     const headers = [
       'Name', 'Period', 'Work Days', 'Present', 'Sick', 'Permit', 'Absent', 'Overtime Hours', 'Overtime Days',
-      'Basic Salary', 'Position Allowance', 'Overtime Allowance', 'BPJS Allowance', 'Total Earnings',
+      'Basic Salary', 'Position Allowance', 'Overtime Allowance', 'BPJS Allowance', 'Other Allowance', 'Total Earnings',
       'Cash Advance', 'Training Deduction', 'BPJS Deduction', 'Attendance Deduction', 'Tax (PPH21)', 'Other Deduction', 'Other Deduction Notes',
       'Total Deductions', 'Net Pay (THP)'
     ];
@@ -448,7 +511,7 @@ const Payroll = () => {
       return [
         getEmpName(r.employee_id), `${MONTHS[periodMonth - 1]} ${periodYear}`,
         r.work_days, r.present_days, r.sick_days, r.permit_days, r.absent_days, r.overtime_hours, r.overtime_days,
-        r.basic_salary, r.position_allowance, r.overtime_allowance, r.bpjs_allowance, t.earnings,
+        r.basic_salary, r.position_allowance, r.overtime_allowance, r.bpjs_allowance, r.other_allowance, t.earnings,
         r.deduction_kasbon, r.deduction_training, r.deduction_bpjs, r.deduction_attendance, r.deduction_tax, r.deduction_other, r.deduction_other_notes || '',
         t.deductions, t.net
       ];
@@ -528,7 +591,8 @@ const Payroll = () => {
       ['Basic Salary', record.basic_salary],
       ['Position Allowance', record.position_allowance],
       ['Overtime Allowance', record.overtime_allowance],
-      ['BPJS Allowance', record.bpjs_allowance]
+      ['BPJS Allowance', record.bpjs_allowance],
+      ['Other Allowance', record.other_allowance]
     ];
     const deductionRows = [
       ['Cash Advance', record.deduction_kasbon],
@@ -910,6 +974,7 @@ const Payroll = () => {
                       onChange={e => handleFieldChange('overtime_allowance', e.target.value)} />
                   </div>
                   <NumField label="BPJS Allowance" value={formData.bpjs_allowance} onChange={v => handleFieldChange('bpjs_allowance', v)} rp />
+                  <NumField label="Other Allowance" value={formData.other_allowance} onChange={v => handleFieldChange('other_allowance', v)} rp />
                 </div>
 
                 {/* Section C: Deductions */}
@@ -932,8 +997,12 @@ const Payroll = () => {
                       onChange={e => handleFieldChange('deduction_tax', e.target.value)} />
                     <span style={{ display: 'block', fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>
                       {formData.employee_id
-                        ? `TER ${PTKP_TO_TER[employeeById[String(formData.employee_id)]?.ptkp_status || 'TK/0']} · PTKP ${employeeById[String(formData.employee_id)]?.ptkp_status || 'TK/0'} · monthly (Jan–Nov)`
-                        : 'Monthly TER method — select an employee to auto-calculate'}
+                        ? (periodMonth === 12
+                            ? `Annual recalculation (Pasal 17) · PTKP ${employeeById[String(formData.employee_id)]?.ptkp_status || 'TK/0'}`
+                            : `TER ${PTKP_TO_TER[employeeById[String(formData.employee_id)]?.ptkp_status || 'TK/0']} · PTKP ${employeeById[String(formData.employee_id)]?.ptkp_status || 'TK/0'} · monthly (Jan–Nov)`)
+                        : (periodMonth === 12
+                            ? 'December: annual (Pasal 17) recalculation — select an employee'
+                            : 'Monthly TER method — select an employee to auto-calculate')}
                     </span>
                   </div>
                   <NumField label="Other Deduction" value={formData.deduction_other} onChange={v => handleFieldChange('deduction_other', v)} rp />
