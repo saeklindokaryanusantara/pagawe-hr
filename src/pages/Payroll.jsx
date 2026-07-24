@@ -89,6 +89,7 @@ const Payroll = () => {
       const { data, error } = await insforge.database
         .from('projects')
         .select('id, project_name')
+        .eq('status', 'Active')
         .order('project_name');
       if (error) throw error;
       if (data) setProjects(data);
@@ -139,8 +140,13 @@ const Payroll = () => {
   // optionally narrowed to those assigned to the selected project.
   const availableEmployees = useMemo(() => {
     const used = new Set(records.map(r => String(r.employee_id)));
-    let list = employees.filter(e => !used.has(String(e.id)));
-    if (formData.project_id) {
+    // Only active employees without an existing record for this period.
+    let list = employees.filter(e => !used.has(String(e.id)) && e.status === 'Active');
+    if (formData.project_id === '__head_office__') {
+      // Head Office = employees not assigned to any project.
+      const assignedIds = new Set(assignments.map(a => String(a.employee_id)));
+      list = list.filter(e => !assignedIds.has(String(e.id)));
+    } else if (formData.project_id) {
       const assignedIds = new Set(
         assignments
           .filter(a => String(a.project_id) === String(formData.project_id))
@@ -557,13 +563,14 @@ const Payroll = () => {
                         value={formData.project_id}
                         onChange={e => handleFieldChange('project_id', e.target.value)}
                       >
-                        <option value="">-- All Projects --</option>
+                        <option value="">-- All Assignments --</option>
+                        <option value="__head_office__">Head Office</option>
                         {projects.map(p => (
                           <option key={p.id} value={p.id}>{p.project_name}</option>
                         ))}
                       </select>
                       <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                        Select a project to filter the employees below (optional).
+                        Filter the employees below by project, or Head Office for non-project staff (optional).
                       </span>
                     </div>
                     <div className="form-row">
@@ -581,7 +588,7 @@ const Payroll = () => {
                       </select>
                       {formData.project_id && availableEmployees.length === 0 && (
                         <span style={{ fontSize: '0.75rem', color: 'var(--danger)' }}>
-                          No available employees assigned to this project for this period.
+                          No available employees for this selection in this period.
                         </span>
                       )}
                     </div>
