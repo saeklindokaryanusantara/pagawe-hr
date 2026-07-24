@@ -9,9 +9,10 @@ const MONTHS = [
 ];
 
 const EARNING_FIELDS = ['basic_salary', 'position_allowance', 'overtime_allowance', 'bpjs_allowance'];
-const DEDUCTION_FIELDS = ['deduction_kasbon', 'deduction_training', 'deduction_tax', 'deduction_other'];
+const DEDUCTION_FIELDS = ['deduction_kasbon', 'deduction_training', 'deduction_bpjs', 'deduction_tax', 'deduction_other'];
 
 const emptyForm = {
+  project_id: '', // filter helper only — not stored in the payroll table
   employee_id: '',
   work_days: 0,
   present_days: 0,
@@ -26,6 +27,7 @@ const emptyForm = {
   bpjs_allowance: 0,
   deduction_kasbon: 0,
   deduction_training: 0,
+  deduction_bpjs: 0,
   deduction_tax: 0,
   deduction_other: 0,
   deduction_other_notes: ''
@@ -47,6 +49,8 @@ const Payroll = () => {
 
   const [records, setRecords] = useState([]);
   const [employees, setEmployees] = useState([]);
+  const [projects, setProjects] = useState([]);
+  const [assignments, setAssignments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
 
@@ -58,6 +62,8 @@ const Payroll = () => {
 
   useEffect(() => {
     fetchEmployees();
+    fetchProjects();
+    fetchAssignments();
   }, []);
 
   useEffect(() => {
@@ -75,6 +81,31 @@ const Payroll = () => {
       if (data) setEmployees(data);
     } catch (e) {
       console.error('Error fetching employees:', e.message);
+    }
+  };
+
+  const fetchProjects = async () => {
+    try {
+      const { data, error } = await insforge.database
+        .from('projects')
+        .select('id, project_name')
+        .order('project_name');
+      if (error) throw error;
+      if (data) setProjects(data);
+    } catch (e) {
+      console.error('Error fetching projects:', e.message);
+    }
+  };
+
+  const fetchAssignments = async () => {
+    try {
+      const { data, error } = await insforge.database
+        .from('project_assignments')
+        .select('employee_id, project_id');
+      if (error) throw error;
+      if (data) setAssignments(data);
+    } catch (e) {
+      console.error('Error fetching assignments:', e.message);
     }
   };
 
@@ -104,11 +135,21 @@ const Payroll = () => {
 
   const getEmpName = (id) => employeeById[String(id)]?.name || 'Unknown';
 
-  // Employees still available to add for this period (no existing record)
+  // Employees still available to add for this period (no existing record),
+  // optionally narrowed to those assigned to the selected project.
   const availableEmployees = useMemo(() => {
     const used = new Set(records.map(r => String(r.employee_id)));
-    return employees.filter(e => !used.has(String(e.id)));
-  }, [employees, records]);
+    let list = employees.filter(e => !used.has(String(e.id)));
+    if (formData.project_id) {
+      const assignedIds = new Set(
+        assignments
+          .filter(a => String(a.project_id) === String(formData.project_id))
+          .map(a => String(a.employee_id))
+      );
+      list = list.filter(e => assignedIds.has(String(e.id)));
+    }
+    return list;
+  }, [employees, records, assignments, formData.project_id]);
 
   // --- Derived totals for the form ---
   const formEarnings = sumFields(formData, EARNING_FIELDS);
@@ -146,9 +187,12 @@ const Payroll = () => {
   const handleFieldChange = (field, value) => {
     setFormData(prev => {
       const next = { ...prev, [field]: value };
-      // Auto-prefill basic salary from employee master when picking an employee
+      // Changing the project filter clears the selected employee (the list changes).
+      if (field === 'project_id') {
+        next.employee_id = '';
+      }
+      // Auto-fill Basic Salary from the employee master (employees.salary) on selection.
       if (field === 'employee_id') {
-        // Auto-fill Basic Salary from the employee master (employees.salary) on selection.
         const emp = employeeById[String(value)];
         if (emp && emp.salary != null && emp.salary !== '') {
           next.basic_salary = emp.salary;
@@ -196,6 +240,7 @@ const Payroll = () => {
       bpjs_allowance: num(formData.bpjs_allowance),
       deduction_kasbon: num(formData.deduction_kasbon),
       deduction_training: num(formData.deduction_training),
+      deduction_bpjs: num(formData.deduction_bpjs),
       deduction_tax: num(formData.deduction_tax),
       deduction_other: num(formData.deduction_other),
       deduction_other_notes: num(formData.deduction_other) > 0 ? formData.deduction_other_notes.trim() : null
@@ -241,7 +286,7 @@ const Payroll = () => {
     const headers = [
       'Name', 'Period', 'Work Days', 'Present', 'Sick', 'Permit', 'Absent', 'Overtime Hours', 'Overtime Days',
       'Basic Salary', 'Position Allowance', 'Overtime Allowance', 'BPJS Allowance', 'Total Earnings',
-      'Cash Advance', 'Training Deduction', 'Tax (PPH21)', 'Other Deduction', 'Other Deduction Notes',
+      'Cash Advance', 'Training Deduction', 'BPJS Deduction', 'Tax (PPH21)', 'Other Deduction', 'Other Deduction Notes',
       'Total Deductions', 'Net Pay (THP)'
     ];
     const rows = records.map(r => {
@@ -250,7 +295,7 @@ const Payroll = () => {
         getEmpName(r.employee_id), `${MONTHS[periodMonth - 1]} ${periodYear}`,
         r.work_days, r.present_days, r.sick_days, r.permit_days, r.absent_days, r.overtime_hours, r.overtime_days,
         r.basic_salary, r.position_allowance, r.overtime_allowance, r.bpjs_allowance, t.earnings,
-        r.deduction_kasbon, r.deduction_training, r.deduction_tax, r.deduction_other, r.deduction_other_notes || '',
+        r.deduction_kasbon, r.deduction_training, r.deduction_bpjs, r.deduction_tax, r.deduction_other, r.deduction_other_notes || '',
         t.deductions, t.net
       ];
     });
@@ -295,6 +340,7 @@ const Payroll = () => {
     const deductionRows = [
       ['Cash Advance', record.deduction_kasbon],
       ['Training Deduction', record.deduction_training],
+      ['BPJS Deduction', record.deduction_bpjs],
       ['Tax (PPH21)', record.deduction_tax],
       ['Other Deduction', record.deduction_other]
     ];
@@ -496,25 +542,51 @@ const Payroll = () => {
 
             <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, overflow: 'hidden' }}>
               <div className="modal-body">
-                {/* Employee selector */}
-                <div className="form-row">
-                  <label className="form-label">Employee *</label>
-                  {editingId ? (
+                {/* Project filter + Employee selector */}
+                {editingId ? (
+                  <div className="form-row">
+                    <label className="form-label">Employee</label>
                     <input type="text" className="form-control" value={getEmpName(formData.employee_id)} disabled />
-                  ) : (
-                    <select
-                      className="form-control"
-                      value={formData.employee_id}
-                      onChange={e => handleFieldChange('employee_id', e.target.value)}
-                      required
-                    >
-                      <option value="">-- Select Employee --</option>
-                      {availableEmployees.map(emp => (
-                        <option key={emp.id} value={emp.id}>{emp.name} — {emp.position}</option>
-                      ))}
-                    </select>
-                  )}
-                </div>
+                  </div>
+                ) : (
+                  <>
+                    <div className="form-row">
+                      <label className="form-label">Project</label>
+                      <select
+                        className="form-control"
+                        value={formData.project_id}
+                        onChange={e => handleFieldChange('project_id', e.target.value)}
+                      >
+                        <option value="">-- All Projects --</option>
+                        {projects.map(p => (
+                          <option key={p.id} value={p.id}>{p.project_name}</option>
+                        ))}
+                      </select>
+                      <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                        Select a project to filter the employees below (optional).
+                      </span>
+                    </div>
+                    <div className="form-row">
+                      <label className="form-label">Employee *</label>
+                      <select
+                        className="form-control"
+                        value={formData.employee_id}
+                        onChange={e => handleFieldChange('employee_id', e.target.value)}
+                        required
+                      >
+                        <option value="">-- Select Employee --</option>
+                        {availableEmployees.map(emp => (
+                          <option key={emp.id} value={emp.id}>{emp.name} — {emp.position}</option>
+                        ))}
+                      </select>
+                      {formData.project_id && availableEmployees.length === 0 && (
+                        <span style={{ fontSize: '0.75rem', color: 'var(--danger)' }}>
+                          No available employees assigned to this project for this period.
+                        </span>
+                      )}
+                    </div>
+                  </>
+                )}
 
                 {/* Section A: Attendance Summary */}
                 <SectionTitle>A. Attendance Summary</SectionTitle>
@@ -553,22 +625,21 @@ const Payroll = () => {
                 <div style={grid2}>
                   <NumField label="Cash Advance" value={formData.deduction_kasbon} onChange={v => handleFieldChange('deduction_kasbon', v)} rp />
                   <NumField label="Training Deduction" value={formData.deduction_training} onChange={v => handleFieldChange('deduction_training', v)} rp />
+                  <NumField label="BPJS Deduction" value={formData.deduction_bpjs} onChange={v => handleFieldChange('deduction_bpjs', v)} rp />
                   <NumField label="Tax (PPH21)" value={formData.deduction_tax} onChange={v => handleFieldChange('deduction_tax', v)} rp />
                   <NumField label="Other Deduction" value={formData.deduction_other} onChange={v => handleFieldChange('deduction_other', v)} rp />
                 </div>
-                {num(formData.deduction_other) > 0 && (
-                  <div className="form-row">
-                    <label className="form-label" style={{ color: 'var(--danger)' }}>
-                      Other Deduction Notes * (required)
-                    </label>
-                    <textarea
-                      className="form-control"
-                      placeholder='e.g. "Late penalty 3x", "Replacement for lost uniform"'
-                      value={formData.deduction_other_notes}
-                      onChange={e => handleFieldChange('deduction_other_notes', e.target.value)}
-                    />
-                  </div>
-                )}
+                <div className="form-row">
+                  <label className="form-label" style={{ color: num(formData.deduction_other) > 0 ? 'var(--danger)' : undefined }}>
+                    Other Deduction Notes{num(formData.deduction_other) > 0 ? ' * (required)' : ' (required when Other Deduction > 0)'}
+                  </label>
+                  <textarea
+                    className="form-control"
+                    placeholder='e.g. "Late penalty 3x", "Replacement for lost uniform"'
+                    value={formData.deduction_other_notes}
+                    onChange={e => handleFieldChange('deduction_other_notes', e.target.value)}
+                  />
+                </div>
 
                 {/* Live totals */}
                 <div style={totalsBox}>

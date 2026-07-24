@@ -30,6 +30,7 @@ const Employees = () => {
     department: '',
     status: 'Active',
     assignment_type: 'Regular',
+    salary: '',
     project_id: ''
   });
 
@@ -232,12 +233,13 @@ const Employees = () => {
         department: employee.department || '',
         status: employee.status || 'Active',
         assignment_type: employee.assignment_type || 'Regular',
+        salary: employee.salary ?? '',
         project_id: employee.project_id || ''
       });
     } else {
       setEditingId(null);
       setFormData({
-        name: '', email: '', phone: '', position: '', department: '', status: 'Active', assignment_type: 'Regular', project_id: ''
+        name: '', email: '', phone: '', position: '', department: '', status: 'Active', assignment_type: 'Regular', salary: '', project_id: ''
       });
     }
     setIsModalOpen(true);
@@ -263,6 +265,10 @@ const Employees = () => {
       const employeeData = { ...formData };
       const selectedProject = employeeData.project_id;
       delete employeeData.project_id; // Remove it from employee insert/update
+      // Normalize salary: empty -> null, otherwise numeric
+      employeeData.salary = (employeeData.salary === '' || employeeData.salary == null)
+        ? null
+        : Number(employeeData.salary);
 
       let newEmployeeId = editingId;
 
@@ -498,6 +504,11 @@ const Employees = () => {
                       <option value="Magang">Magang</option>
                     </select>
                   </div>
+                </div>
+                <div className="form-row">
+                  <label className="form-label">Basic Salary (Rp)</label>
+                  <input type="number" min="0" className="form-control" value={formData.salary} onChange={e => setFormData({...formData, salary: e.target.value})} placeholder="e.g. 5000000" />
+                  <span style={{fontSize: '0.75rem', color: 'var(--text-muted)'}}>Used to auto-fill Basic Salary in Payroll.</span>
                 </div>
                 {formData.assignment_type === 'Project-based' && (
                   <div className="form-row" style={{marginTop: '-0.5rem'}}>
