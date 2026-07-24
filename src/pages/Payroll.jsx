@@ -391,20 +391,19 @@ const Payroll = () => {
     name: 'PT. SAEKLINDO KARYA NUSANTARA',
     address: 'Ruko Sentra Kranji Baru, Jl. Bintara Raya No.12F Kranji, Bekasi Barat – Kota Bekasi'
   };
-  // Self-hosted Inter font (in /public/fonts) — absolute URLs so it also loads
-  // inside the separate Print popup window. No external CDN dependency.
-  const fontOrigin = window.location.origin;
-  const interFontFace = [400, 500, 600, 700, 800].map(w => `
-    @font-face{font-family:'Inter';font-style:normal;font-weight:${w};font-display:swap;src:url('${fontOrigin}/fonts/inter-${w}.woff2') format('woff2')}`).join('');
+  // Clean, minimalist SYSTEM font stack (Segoe UI on Windows). We intentionally
+  // avoid a loaded web font here: html2canvas mis-measures whitespace advance in
+  // some web-font files (Inter woff/woff2), which collapsed the spaces between
+  // words in the generated PDF. Locally-installed system fonts render correctly.
+  const FONT_STACK = `'Segoe UI',system-ui,-apple-system,'Helvetica Neue',Arial,sans-serif`;
   const slipStyles = `
-    ${interFontFace}
     *{box-sizing:border-box}
-    body{font-family:'Inter',system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;color:#1f2937;margin:0;padding:0}
-    .slip{padding:36px 40px;max-width:820px;margin:0 auto;font-family:'Inter',system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+    body{font-family:${FONT_STACK};color:#1f2937;margin:0;padding:0}
+    .slip{padding:36px 40px;max-width:820px;margin:0 auto;font-family:${FONT_STACK};-webkit-font-smoothing:antialiased}
     .slip + .slip{page-break-before:always}
     .ps-head{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:8px}
-    .ps-title{flex:1;text-align:center;font-size:26px;font-weight:800;margin:0;color:#111827;letter-spacing:.3px}
-    .ps-company{font-size:18px;font-weight:800;color:#1d4ed8;letter-spacing:.5px;max-width:240px;line-height:1.15}
+    .ps-title{flex:1;text-align:center;font-size:26px;font-weight:800;margin:0;color:#111827}
+    .ps-company{font-size:18px;font-weight:800;color:#1d4ed8;max-width:240px;line-height:1.15}
     .ps-logo img{height:44px;width:auto;max-width:220px;object-fit:contain;display:block}
     hr.ps-rule{border:none;border-top:2px solid #111827;margin:14px 0}
     .ps-section{font-size:17px;font-weight:800;margin:0 0 10px;color:#111827}
@@ -521,10 +520,6 @@ const Payroll = () => {
     w.document.close();
   };
 
-  const handlePrintSlip = (record) => {
-    openPrintWindow(`Payslip - ${getEmpName(record.employee_id)}`, buildSlip(record));
-  };
-
   // Print all payslips for the selected period (respecting the search filter) in one document.
   const handlePrintAll = () => {
     const list = records.filter(r =>
@@ -551,7 +546,12 @@ const Payroll = () => {
     // measures zero height and the PDF comes out blank — so wrap the slips.
     const container = document.createElement('div');
     container.style.cssText = 'position:fixed;left:-10000px;top:0;width:820px;background:#ffffff';
-    container.innerHTML = `<style>${slipStyles}</style><div class="pdf-root" style="background:#ffffff">${bodyHtml}</div>`;
+    // html2canvas compresses the advance width of some word-boundary spaces
+    // (collapsing "Overtime Allowance" -> "OvertimeAllowance"). A small
+    // word-spacing, scoped to the PDF render only, evens them back out. The
+    // native Print popup does not need it, so it is not in slipStyles.
+    container.innerHTML = `<style>${slipStyles}
+      .pdf-root .slip{word-spacing:0.18em}</style><div class="pdf-root" style="background:#ffffff">${bodyHtml}</div>`;
     document.body.appendChild(container);
     const target = container.querySelector('.pdf-root');
     try {
@@ -561,15 +561,6 @@ const Payroll = () => {
           img.complete ? Promise.resolve() : new Promise(res => { img.onload = img.onerror = res; })
         )
       );
-      // Wait for the Inter font to load so the canvas captures it instead of
-      // falling back mid-render. The @font-face is registered via the injected
-      // style above, so document.fonts.load can force each weight to load.
-      if (document.fonts?.load) {
-        try {
-          await Promise.all([400, 500, 600, 700, 800].map(w => document.fonts.load(`${w} 16px Inter`)));
-          await document.fonts.ready;
-        } catch { /* fall back to system font */ }
-      }
       const html2pdf = (await import('html2pdf.js')).default;
       await html2pdf().set({
         margin: 0,
@@ -737,7 +728,6 @@ const Payroll = () => {
                     <td style={{ textAlign: 'right', fontWeight: 700 }}>{formatRp(t.net)}</td>
                     <td style={{ textAlign: 'right' }}>
                       <div className="flex items-center gap-2" style={{ justifyContent: 'flex-end' }}>
-                        <button className="btn-icon" title="Print Payslip" onClick={() => handlePrintSlip(r)}><Printer size={18} /></button>
                         <button className="btn-icon" title="Download PDF" onClick={() => handleDownloadSlip(r)} disabled={downloadingPdf}><FileDown size={18} /></button>
                         <button className="btn-icon" title="Edit" onClick={() => handleOpenModal(r)}><Edit2 size={18} /></button>
                         <button className="btn-icon" style={{ color: 'var(--danger)' }} title="Delete" onClick={() => handleDelete(r)}><Trash2 size={18} /></button>
