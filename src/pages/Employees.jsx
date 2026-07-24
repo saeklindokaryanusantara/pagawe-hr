@@ -46,6 +46,7 @@ const Employees = () => {
     salary: '',
     position_allowance: '',
     bpjs_allowance: '',
+    other_allowance: '',
     bank_name: '',
     bank_account: '',
     ptkp_status: 'TK/0',
@@ -261,6 +262,7 @@ const Employees = () => {
         salary: employee.salary ?? '',
         position_allowance: employee.position_allowance ?? '',
         bpjs_allowance: employee.bpjs_allowance ?? '',
+        other_allowance: employee.other_allowance ?? '',
         bank_name: employee.bank_name || '',
         bank_account: employee.bank_account || '',
         ptkp_status: employee.ptkp_status || 'TK/0',
@@ -269,7 +271,7 @@ const Employees = () => {
     } else {
       setEditingId(null);
       setFormData({
-        name: '', email: '', phone: '', position: '', department: '', status: 'Active', assignment_type: 'Regular', salary: '', position_allowance: '', bpjs_allowance: '', bank_name: '', bank_account: '', ptkp_status: 'TK/0', project_id: ''
+        name: '', email: '', phone: '', position: '', department: '', status: 'Active', assignment_type: 'Regular', salary: '', position_allowance: '', bpjs_allowance: '', other_allowance: '', bank_name: '', bank_account: '', ptkp_status: 'TK/0', project_id: ''
       });
     }
     setIsModalOpen(true);
@@ -300,6 +302,7 @@ const Employees = () => {
       employeeData.salary = toNum(employeeData.salary);
       employeeData.position_allowance = toNum(employeeData.position_allowance);
       employeeData.bpjs_allowance = toNum(employeeData.bpjs_allowance);
+      employeeData.other_allowance = toNum(employeeData.other_allowance);
       // Normalize bank text: empty -> null
       employeeData.bank_name = employeeData.bank_name?.trim() || null;
       employeeData.bank_account = employeeData.bank_account?.trim() || null;
@@ -571,8 +574,12 @@ const Employees = () => {
                     <label className="form-label">BPJS Allowance (Rp)</label>
                     <input type="number" min="0" className="form-control" value={formData.bpjs_allowance} onChange={e => setFormData({...formData, bpjs_allowance: e.target.value})} placeholder="e.g. 200000" />
                   </div>
+                  <div className="form-row" style={{flex: 1}}>
+                    <label className="form-label">Other Allowance (Rp)</label>
+                    <input type="number" min="0" className="form-control" value={formData.other_allowance} onChange={e => setFormData({...formData, other_allowance: e.target.value})} placeholder="e.g. 300000" />
+                  </div>
                 </div>
-                <span style={{fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '-0.25rem'}}>Position &amp; BPJS Allowance auto-fill into Payroll like Basic Salary.</span>
+                <span style={{fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '-0.25rem'}}>Position, BPJS &amp; Other Allowance auto-fill into Payroll like Basic Salary.</span>
                 <div style={{display: 'flex', gap: '1rem'}}>
                   <div className="form-row" style={{flex: 1}}>
                     <label className="form-label">Bank Name</label>
