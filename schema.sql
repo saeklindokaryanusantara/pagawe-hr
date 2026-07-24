@@ -99,11 +99,45 @@ CREATE TABLE employee_documents (
     uploaded_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
+-- Payroll table (Pengolahan Absensi & Rekap Gaji) - one recap per employee per period
+CREATE TABLE payroll (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    employee_id UUID NOT NULL REFERENCES employees(id) ON DELETE CASCADE,
+    period_month INT NOT NULL CHECK (period_month BETWEEN 1 AND 12),
+    period_year INT NOT NULL CHECK (period_year BETWEEN 2000 AND 2100),
+    -- A. Ringkasan Absensi
+    work_days INT NOT NULL DEFAULT 0,
+    present_days INT NOT NULL DEFAULT 0,
+    sick_days INT NOT NULL DEFAULT 0,
+    permit_days INT NOT NULL DEFAULT 0,
+    absent_days INT NOT NULL DEFAULT 0,
+    overtime_hours NUMERIC NOT NULL DEFAULT 0,
+    overtime_days NUMERIC NOT NULL DEFAULT 0,
+    -- B. Komponen Pendapatan (Earnings)
+    basic_salary NUMERIC NOT NULL DEFAULT 0,
+    position_allowance NUMERIC NOT NULL DEFAULT 0,
+    overtime_allowance NUMERIC NOT NULL DEFAULT 0,
+    bpjs_allowance NUMERIC NOT NULL DEFAULT 0,
+    -- C. Komponen Potongan (Deductions)
+    deduction_kasbon NUMERIC NOT NULL DEFAULT 0,
+    deduction_training NUMERIC NOT NULL DEFAULT 0,
+    deduction_tax NUMERIC NOT NULL DEFAULT 0,
+    deduction_other NUMERIC NOT NULL DEFAULT 0,
+    deduction_other_notes TEXT,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+    UNIQUE (employee_id, period_month, period_year),
+    CONSTRAINT chk_other_notes_required
+        CHECK (deduction_other = 0 OR (deduction_other_notes IS NOT NULL AND btrim(deduction_other_notes) <> ''))
+);
+
 -- Indexes on foreign key columns (prevent full table scans on JOINs and CASCADE)
 CREATE INDEX idx_projects_client_id ON projects(client_id);
 CREATE INDEX idx_project_assignments_employee_id ON project_assignments(employee_id);
 CREATE INDEX idx_project_assignments_project_id ON project_assignments(project_id);
 CREATE INDEX idx_contracts_employee_id ON contracts(employee_id);
+CREATE INDEX idx_payroll_employee_id ON payroll(employee_id);
+CREATE INDEX idx_payroll_period ON payroll(period_year, period_month);
 
 -- 3. Enable RLS on all tables
 ALTER TABLE profiles ENABLE ROW LEVEL SECURITY;
@@ -113,6 +147,7 @@ ALTER TABLE clients ENABLE ROW LEVEL SECURITY;
 ALTER TABLE projects ENABLE ROW LEVEL SECURITY;
 ALTER TABLE project_assignments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE contracts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE payroll ENABLE ROW LEVEL SECURITY;
 
 -- 4. Basic RLS Policies
 -- Restrict access to users who have a valid profile
@@ -153,6 +188,11 @@ CREATE POLICY "Allow authenticated users to read contracts" ON contracts FOR SEL
 CREATE POLICY "Allow authenticated users to insert contracts" ON contracts FOR INSERT TO authenticated WITH CHECK (EXISTS (SELECT 1 FROM profiles WHERE id = (select auth.uid())));
 CREATE POLICY "Allow authenticated users to update contracts" ON contracts FOR UPDATE TO authenticated USING (EXISTS (SELECT 1 FROM profiles WHERE id = (select auth.uid())));
 CREATE POLICY "Allow authenticated users to delete contracts" ON contracts FOR DELETE TO authenticated USING (EXISTS (SELECT 1 FROM profiles WHERE id = (select auth.uid())));
+
+CREATE POLICY "Allow authenticated users to read payroll" ON payroll FOR SELECT TO authenticated USING (EXISTS (SELECT 1 FROM profiles WHERE id = (select auth.uid())));
+CREATE POLICY "Allow authenticated users to insert payroll" ON payroll FOR INSERT TO authenticated WITH CHECK (EXISTS (SELECT 1 FROM profiles WHERE id = (select auth.uid())));
+CREATE POLICY "Allow authenticated users to update payroll" ON payroll FOR UPDATE TO authenticated USING (EXISTS (SELECT 1 FROM profiles WHERE id = (select auth.uid())));
+CREATE POLICY "Allow authenticated users to delete payroll" ON payroll FOR DELETE TO authenticated USING (EXISTS (SELECT 1 FROM profiles WHERE id = (select auth.uid())));
 
 -- 5. Trigger to automatically create profile on signup
 CREATE OR REPLACE FUNCTION public.handle_new_user()
