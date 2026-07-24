@@ -308,15 +308,23 @@ const Payroll = () => {
     return { earnings, deductions, net: earnings - deductions };
   };
 
+  // Records shown after the search + project filters. The summary cards and
+  // period totals are based on this so they reflect the selected project only.
+  const filteredRecords = records.filter(r =>
+    getEmpName(r.employee_id).toLowerCase().includes(searchTerm.toLowerCase()) &&
+    matchesProjectFilter(r)
+  );
+
   const periodTotals = useMemo(() => {
-    return records.reduce((acc, r) => {
+    return filteredRecords.reduce((acc, r) => {
       const t = rowTotals(r);
       acc.earnings += t.earnings;
       acc.deductions += t.deductions;
       acc.net += t.net;
       return acc;
     }, { earnings: 0, deductions: 0, net: 0 });
-  }, [records]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filteredRecords]);
 
   // --- Modal handlers ---
   const handleOpenModal = (record = null) => {
@@ -748,11 +756,6 @@ const Payroll = () => {
     );
   };
 
-  const filteredRecords = records.filter(r =>
-    getEmpName(r.employee_id).toLowerCase().includes(searchTerm.toLowerCase()) &&
-    matchesProjectFilter(r)
-  );
-
   const yearOptions = [];
   for (let y = now.getFullYear() + 1; y >= 2022; y--) yearOptions.push(y);
 
@@ -819,7 +822,7 @@ const Payroll = () => {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '1rem', marginBottom: '1.5rem' }}>
           <div style={{ backgroundColor: 'white', borderRadius: '12px', padding: '1.25rem', border: '1px solid #e5e7eb' }}>
             <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: '0.25rem' }}>Employees Processed</div>
-            <div style={{ fontSize: '1.5rem', fontWeight: 700, color: 'var(--text-main)' }}>{records.length}</div>
+            <div style={{ fontSize: '1.5rem', fontWeight: 700, color: 'var(--text-main)' }}>{filteredRecords.length}</div>
           </div>
           <div style={{ backgroundColor: 'white', borderRadius: '12px', padding: '1.25rem', border: '1px solid #e5e7eb' }}>
             <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: '0.25rem' }}>Total Earnings</div>
