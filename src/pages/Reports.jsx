@@ -290,12 +290,12 @@ const Reports = () => {
         <table className="data-table">
           <thead>
             <tr>
-              <th>Personil</th>
-              <th>Periode</th>
-              <th>Absensi</th>
-              <th style={{ textAlign: 'right' }}>Total Pendapatan</th>
-              <th style={{ textAlign: 'right' }}>Total Potongan</th>
-              <th style={{ textAlign: 'right' }}>Gaji Bersih (THP)</th>
+              <th>Employee</th>
+              <th>Period</th>
+              <th>Attendance</th>
+              <th style={{ textAlign: 'right' }}>Total Earnings</th>
+              <th style={{ textAlign: 'right' }}>Total Deductions</th>
+              <th style={{ textAlign: 'right' }}>Net Pay (THP)</th>
             </tr>
           </thead>
           <tbody>
@@ -306,19 +306,19 @@ const Reports = () => {
                 <tr key={p.id}>
                   <td><span className="font-medium">{getEmployeeName(p.employee_id)}</span></td>
                   <td>{MONTHS_ID[(p.period_month || 1) - 1]} {p.period_year}</td>
-                  <td className="text-muted">{p.present_days}/{p.work_days} hari</td>
+                  <td className="text-muted">{p.present_days}/{p.work_days} days</td>
                   <td style={{ textAlign: 'right', color: '#10b981' }}>{formatRp(e)}</td>
                   <td style={{ textAlign: 'right', color: '#ef4444' }}>{formatRp(d)}</td>
                   <td style={{ textAlign: 'right', fontWeight: 700 }}>{formatRp(e - d)}</td>
                 </tr>
               );
             })}
-            {filteredPayroll.length === 0 && <tr><td colSpan="6" style={{ textAlign: 'center', padding: '2rem' }}>Tidak ada data payroll untuk rentang tanggal ini.</td></tr>}
+            {filteredPayroll.length === 0 && <tr><td colSpan="6" style={{ textAlign: 'center', padding: '2rem' }}>No payroll data for the selected date range.</td></tr>}
           </tbody>
           {filteredPayroll.length > 0 && (
             <tfoot>
               <tr style={{ fontWeight: 700, borderTop: '2px solid #e5e7eb' }}>
-                <td colSpan="3">Total ({filteredPayroll.length} rekap)</td>
+                <td colSpan="3">Total ({filteredPayroll.length} records)</td>
                 <td style={{ textAlign: 'right', color: '#10b981' }}>{formatRp(totals.earnings)}</td>
                 <td style={{ textAlign: 'right', color: '#ef4444' }}>{formatRp(totals.deductions)}</td>
                 <td style={{ textAlign: 'right', color: 'var(--primary-blue)' }}>{formatRp(totals.net)}</td>
@@ -386,12 +386,12 @@ const Reports = () => {
         const e = sumFields(p, PAYROLL_EARNINGS);
         const d = sumFields(p, PAYROLL_DEDUCTIONS);
         return {
-          'Personil': getEmployeeName(p.employee_id),
-          'Periode': `${MONTHS_ID[(p.period_month || 1) - 1]} ${p.period_year}`,
-          'Absensi': `${p.present_days}/${p.work_days}`,
-          'Total Pendapatan': e,
-          'Total Potongan': d,
-          'Gaji Bersih': e - d
+          'Employee': getEmployeeName(p.employee_id),
+          'Period': `${MONTHS_ID[(p.period_month || 1) - 1]} ${p.period_year}`,
+          'Attendance': `${p.present_days}/${p.work_days}`,
+          'Total Earnings': e,
+          'Total Deductions': d,
+          'Net Pay': e - d
         };
       });
       filename = 'payroll_report.csv';
