@@ -123,6 +123,10 @@ const formatRp = (v) => 'Rp ' + num(v).toLocaleString('id-ID');
 
 const sumFields = (obj, fields) => fields.reduce((acc, f) => acc + num(obj[f]), 0);
 
+// Taxable gross for PPh 21 = total earnings minus the attendance deduction
+// (unpaid sick/permit/absent days), floored at 0.
+const taxableGross = (obj) => Math.max(0, sumFields(obj, EARNING_FIELDS) - num(obj.deduction_attendance));
+
 const Payroll = () => {
   const now = new Date();
   const [periodMonth, setPeriodMonth] = useState(now.getMonth() + 1);
@@ -372,7 +376,8 @@ const Payroll = () => {
     }
     const emp = employeeById[String(formData.employee_id)];
     const ptkp = emp?.ptkp_status || 'TK/0';
-    const gross = sumFields(formData, EARNING_FIELDS);
+    // Gross base is earnings minus the attendance deduction.
+    const gross = taxableGross(formData);
 
     // Jan–Nov: monthly TER.
     if (periodMonth !== 12) {
@@ -392,10 +397,10 @@ const Payroll = () => {
         .neq('period_month', 12);
       if (error) throw error;
       const prior = data || [];
-      const priorGross = prior.reduce((a, r) => a + sumFields(r, EARNING_FIELDS), 0);
+      const priorGross = prior.reduce((a, r) => a + taxableGross(r), 0);
       const priorTax = prior.reduce((a, r) => a + num(r.deduction_tax), 0);
 
-      const annualGross = priorGross + gross; // + December gross from the form
+      const annualGross = priorGross + gross; // + December taxable gross from the form
       const biayaJabatan = Math.min(0.05 * annualGross, 6000000); // 5%, max Rp 6jt/yr
       const neto = annualGross - biayaJabatan; // pension/JHT not subtracted (by choice)
       const ptkpAmount = PTKP_AMOUNTS[ptkp] || PTKP_AMOUNTS['TK/0'];
@@ -988,7 +993,7 @@ const Payroll = () => {
                     <label className="form-label" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                       <span>Tax (PPh 21)<span style={{ color: 'var(--text-muted)', fontWeight: 400 }}> (Rp)</span></span>
                       <button type="button" onClick={handleAutoTax}
-                        title="Auto: TER (PMK 168/2023) effective rate × gross earnings, based on the employee's PTKP status"
+                        title="Auto: TER (PMK 168/2023) effective rate × (earnings − attendance deduction), based on the employee's PTKP status"
                         style={autoBtnStyle}>
                         <Calculator size={13} /> Auto
                       </button>
