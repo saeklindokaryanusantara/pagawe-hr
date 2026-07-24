@@ -4,11 +4,12 @@ import {
   Users, 
   LayoutDashboard, 
   Building2, 
-  Briefcase, 
-  FileText, 
-  BarChart3, 
+  Briefcase,
+  FileText,
+  BarChart3,
+  Wallet,
   Settings,
-  LogOut 
+  LogOut
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import './TopNavigation.css';
@@ -48,6 +49,10 @@ const TopNavigation = () => {
             <NavLink to="/contracts" className={({isActive}) => isActive ? "nav-link active" : "nav-link"}>
               <FileText size={18} />
               Contracts
+            </NavLink>
+            <NavLink to="/payroll" className={({isActive}) => isActive ? "nav-link active" : "nav-link"}>
+              <Wallet size={18} />
+              Payroll
             </NavLink>
             <NavLink to="/reports" className={({isActive}) => isActive ? "nav-link active" : "nav-link"}>
               <BarChart3 size={18} />

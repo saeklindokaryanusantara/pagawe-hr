@@ -7,6 +7,7 @@ import EmployeeDetail from './pages/EmployeeDetail';
 import Clients from './pages/Clients';
 import Projects from './pages/Projects';
 import Contracts from './pages/Contracts';
+import Payroll from './pages/Payroll';
 import Reports from './pages/Reports';
 import Settings from './pages/Settings';
 import Login from './pages/Login';
@@ -35,6 +36,7 @@ function App() {
           <Route path="/clients" element={<Clients />} />
           <Route path="/projects" element={<Projects />} />
           <Route path="/contracts" element={<Contracts />} />
+          <Route path="/payroll" element={<Payroll />} />
           <Route path="/reports" element={<Reports />} />
           <Route path="/settings" element={<Settings />} />
         </Route>
