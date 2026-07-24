@@ -817,15 +817,15 @@ const Payroll = () => {
           </div>
           <div style={{ backgroundColor: 'white', borderRadius: '12px', padding: '1.25rem', border: '1px solid #e5e7eb' }}>
             <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: '0.25rem' }}>Total Earnings</div>
-            <div style={{ fontSize: '1.35rem', fontWeight: 700, color: 'var(--success)' }}>{formatRp(periodTotals.earnings)}</div>
+            <div style={{ fontSize: '1.35rem', fontWeight: 700, color: 'var(--success)', whiteSpace: 'nowrap' }}>{formatRp(periodTotals.earnings)}</div>
           </div>
           <div style={{ backgroundColor: 'white', borderRadius: '12px', padding: '1.25rem', border: '1px solid #e5e7eb' }}>
             <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: '0.25rem' }}>Total Deductions</div>
-            <div style={{ fontSize: '1.35rem', fontWeight: 700, color: 'var(--danger)' }}>{formatRp(periodTotals.deductions)}</div>
+            <div style={{ fontSize: '1.35rem', fontWeight: 700, color: 'var(--danger)', whiteSpace: 'nowrap' }}>{formatRp(periodTotals.deductions)}</div>
           </div>
           <div style={{ backgroundColor: 'white', borderRadius: '12px', padding: '1.25rem', border: '1px solid #e5e7eb' }}>
             <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: '0.25rem' }}>Total Net Pay</div>
-            <div style={{ fontSize: '1.35rem', fontWeight: 700, color: 'var(--primary-blue)' }}>{formatRp(periodTotals.net)}</div>
+            <div style={{ fontSize: '1.35rem', fontWeight: 700, color: 'var(--primary-blue)', whiteSpace: 'nowrap' }}>{formatRp(periodTotals.net)}</div>
           </div>
         </div>
 
@@ -868,9 +868,9 @@ const Payroll = () => {
                         <span className="text-muted" style={{ display: 'block', fontSize: '0.8rem' }}>Overtime {r.overtime_hours} hrs</span>
                       )}
                     </td>
-                    <td style={{ textAlign: 'right', color: 'var(--success)', fontWeight: 500 }}>{formatRp(t.earnings)}</td>
-                    <td style={{ textAlign: 'right', color: 'var(--danger)', fontWeight: 500 }}>{formatRp(t.deductions)}</td>
-                    <td style={{ textAlign: 'right', fontWeight: 700 }}>{formatRp(t.net)}</td>
+                    <td style={{ textAlign: 'right', color: 'var(--success)', fontWeight: 500, whiteSpace: 'nowrap' }}>{formatRp(t.earnings)}</td>
+                    <td style={{ textAlign: 'right', color: 'var(--danger)', fontWeight: 500, whiteSpace: 'nowrap' }}>{formatRp(t.deductions)}</td>
+                    <td style={{ textAlign: 'right', fontWeight: 700, whiteSpace: 'nowrap' }}>{formatRp(t.net)}</td>
                     <td style={{ textAlign: 'right' }}>
                       <div className="flex items-center gap-2" style={{ justifyContent: 'flex-end' }}>
                         <button className="btn-icon" title="Download PDF" onClick={() => handleDownloadSlip(r)} disabled={downloadingPdf}><FileDown size={18} /></button>
@@ -1023,16 +1023,16 @@ const Payroll = () => {
                 <div style={totalsBox}>
                   <div style={totalItem}>
                     <span style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}>Total Earnings</span>
-                    <span style={{ color: 'var(--success)', fontWeight: 700 }}>{formatRp(formEarnings)}</span>
+                    <span style={{ color: 'var(--success)', fontWeight: 700, whiteSpace: 'nowrap' }}>{formatRp(formEarnings)}</span>
                   </div>
                   <div style={totalItem}>
                     <span style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}>Total Deductions</span>
-                    <span style={{ color: 'var(--danger)', fontWeight: 700 }}>{formatRp(formDeductions)}</span>
+                    <span style={{ color: 'var(--danger)', fontWeight: 700, whiteSpace: 'nowrap' }}>{formatRp(formDeductions)}</span>
                   </div>
                   <div style={{ ...totalItem, borderLeft: '1px solid var(--border-color)', paddingLeft: '1rem' }}>
                     <span style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}>Net Pay (THP)</span>
-                    <span style={{ color: 'var(--primary-blue)', fontWeight: 700, fontSize: '1.05rem', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                      <Wallet size={16} /> {formatRp(formNet)}
+                    <span style={{ color: 'var(--primary-blue)', fontWeight: 700, fontSize: '1.05rem', display: 'flex', alignItems: 'center', gap: '0.35rem', whiteSpace: 'nowrap' }}>
+                      <Wallet size={16} style={{ flexShrink: 0 }} /> {formatRp(formNet)}
                     </span>
                   </div>
                 </div>
@@ -1061,7 +1061,7 @@ const autoBtnStyle = {
   borderRadius: '6px', padding: '0.15rem 0.4rem', cursor: 'pointer'
 };
 const totalsBox = {
-  display: 'flex', gap: '1.5rem', marginTop: '0.5rem', padding: '1rem 1.25rem',
+  display: 'flex', flexWrap: 'wrap', gap: '1.5rem', marginTop: '0.5rem', padding: '1rem 1.25rem',
   backgroundColor: '#f9fafb', borderRadius: '10px', border: '1px solid var(--border-color)'
 };
 const totalItem = { display: 'flex', flexDirection: 'column', gap: '0.15rem' };
