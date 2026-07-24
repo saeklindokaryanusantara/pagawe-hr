@@ -1,9 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { Search, Plus, Briefcase, Edit2, Trash2, MapPin, Users, X, UserPlus, UserMinus } from 'lucide-react';
 import { insforge } from '../lib/insforge';
+import { useCompany } from '../contexts/CompanyContext';
 import './Pages.css';
 
 const Projects = () => {
+  const { activeCompanyId } = useCompany();
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [projects, setProjects] = useState([]);
@@ -34,10 +36,12 @@ const Projects = () => {
   const [assignSearchTerm, setAssignSearchTerm] = useState('');
 
   useEffect(() => {
+    if (!activeCompanyId) return;
     fetchProjects();
     fetchClients();
     fetchEmployees();
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeCompanyId]);
 
   const fetchProjects = async () => {
     try {
@@ -45,8 +49,9 @@ const Projects = () => {
       const { data, error } = await insforge
         .database.from('projects')
         .select('*')
+        .eq('company_id', activeCompanyId)
         .order('project_name');
-      
+
       if (error) throw error;
       if (data) {
         // Fetch assignment counts for each project
@@ -79,6 +84,7 @@ const Projects = () => {
       const { data, error } = await insforge
         .database.from('clients')
         .select('id, name')
+        .eq('company_id', activeCompanyId)
         .order('name');
       if (!error && data) setClients(data);
     } catch (error) {
@@ -91,6 +97,7 @@ const Projects = () => {
       const { data, error } = await insforge
         .database.from('employees')
         .select('*')
+        .eq('company_id', activeCompanyId)
         .order('name');
       if (!error && data) setEmployees(data);
     } catch (error) {
@@ -148,6 +155,7 @@ const Projects = () => {
         budget: formData.budget ? Number(formData.budget) : null,
         start_date: formData.start_date || null,
         end_date: formData.end_date || null,
+        company_id: activeCompanyId,
       };
       
       if (editingId) {

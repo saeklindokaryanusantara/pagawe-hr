@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Search, Plus, Edit2, Trash2, Download, X, Printer, Calculator, Wallet, FileDown } from 'lucide-react';
 import { insforge } from '../lib/insforge';
+import { useCompany } from '../contexts/CompanyContext';
 import './Pages.css';
 
 const MONTHS = [
@@ -128,6 +129,7 @@ const sumFields = (obj, fields) => fields.reduce((acc, f) => acc + num(obj[f]), 
 const taxableGross = (obj) => Math.max(0, sumFields(obj, EARNING_FIELDS) - num(obj.deduction_attendance));
 
 const Payroll = () => {
+  const { activeCompany, activeCompanyId } = useCompany();
   const now = new Date();
   const [periodMonth, setPeriodMonth] = useState(now.getMonth() + 1);
   const [periodYear, setPeriodYear] = useState(now.getFullYear());
@@ -136,7 +138,6 @@ const Payroll = () => {
   const [employees, setEmployees] = useState([]);
   const [projects, setProjects] = useState([]);
   const [assignments, setAssignments] = useState([]);
-  const [companySettings, setCompanySettings] = useState(null);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [projectFilter, setProjectFilter] = useState(''); // '', '__head_office__', or a project id
@@ -149,16 +150,18 @@ const Payroll = () => {
   const [downloadingPdf, setDownloadingPdf] = useState(false);
 
   useEffect(() => {
+    if (!activeCompanyId) return;
     fetchEmployees();
     fetchProjects();
     fetchAssignments();
-    fetchCompanySettings();
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeCompanyId]);
 
   useEffect(() => {
+    if (!activeCompanyId) return;
     fetchPayroll();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [periodMonth, periodYear]);
+  }, [periodMonth, periodYear, activeCompanyId]);
 
   // Auto-compute Present days and the attendance deduction from the inputs.
   // Present = Work Days − Sick − Permit − Absent.
@@ -184,6 +187,7 @@ const Payroll = () => {
       const { data, error } = await insforge.database
         .from('employees')
         .select('id, name, email, position, department, salary, position_allowance, bpjs_allowance, other_allowance, bpjs_deduction, bank_name, bank_account, ptkp_status, status')
+        .eq('company_id', activeCompanyId)
         .order('name');
       if (error) throw error;
       if (data) setEmployees(data);
@@ -197,6 +201,7 @@ const Payroll = () => {
       const { data, error } = await insforge.database
         .from('projects')
         .select('id, project_name')
+        .eq('company_id', activeCompanyId)
         .eq('status', 'Active')
         .order('project_name');
       if (error) throw error;
@@ -218,19 +223,6 @@ const Payroll = () => {
     }
   };
 
-  const fetchCompanySettings = async () => {
-    try {
-      const { data, error } = await insforge.database
-        .from('company_settings')
-        .select('company_name, company_address, logo_url')
-        .eq('id', 1)
-        .single();
-      if (error) throw error;
-      if (data) setCompanySettings(data);
-    } catch (e) {
-      console.error('Error fetching company settings:', e.message);
-    }
-  };
 
   const fetchPayroll = async () => {
     try {
@@ -238,6 +230,7 @@ const Payroll = () => {
       const { data, error } = await insforge.database
         .from('payroll')
         .select('*')
+        .eq('company_id', activeCompanyId)
         .eq('period_month', periodMonth)
         .eq('period_year', periodYear);
       if (error) throw error;
@@ -401,6 +394,7 @@ const Payroll = () => {
       const { data, error } = await insforge.database
         .from('payroll')
         .select('*')
+        .eq('company_id', activeCompanyId)
         .eq('employee_id', formData.employee_id)
         .eq('period_year', periodYear)
         .neq('period_month', 12);
@@ -453,6 +447,7 @@ const Payroll = () => {
     }
 
     const payload = {
+      company_id: activeCompanyId,
       employee_id: formData.employee_id,
       period_month: periodMonth,
       period_year: periodYear,
@@ -589,10 +584,10 @@ const Payroll = () => {
     const emp = employeeById[String(record.employee_id)] || {};
     const t = rowTotals(record);
     const pagaweLogo = `${window.location.origin}/logo-slip.png`;
-    // Company profile comes from System Settings, falling back to the defaults.
-    const companyName = companySettings?.company_name || COMPANY.name;
-    const companyAddress = companySettings?.company_address || COMPANY.address;
-    const companyLogo = companySettings?.logo_url || '';
+    // Company profile comes from the active company, falling back to the defaults.
+    const companyName = activeCompany?.name || COMPANY.name;
+    const companyAddress = activeCompany?.address || COMPANY.address;
+    const companyLogo = activeCompany?.logo_url || '';
     const companyMark = companyLogo
       ? `<div class="ps-logo"><img src="${companyLogo}" alt="Company logo" onerror="this.parentNode.style.display='none'" /></div>`
       : `<div class="ps-company">${companyName}</div>`;

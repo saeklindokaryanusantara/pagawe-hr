@@ -9,14 +9,15 @@ import {
   BarChart3,
   Wallet,
   Settings,
-  UserCircle,
   LogOut
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
+import { useCompany } from '../../contexts/CompanyContext';
 import './TopNavigation.css';
 
 const TopNavigation = () => {
   const { user, signOut } = useAuth();
+  const { companies, activeCompanyId, setActiveCompanyId } = useCompany();
 
   const handleLogout = async () => {
     await signOut();
@@ -72,9 +73,21 @@ const TopNavigation = () => {
             <Settings size={20} />
           </NavLink>
 
-          <span className="nav-icon-action nav-account" title={user?.email || 'Admin'} aria-label={user?.email || 'Admin'}>
-            <UserCircle size={20} />
-          </span>
+          {companies.length > 0 && (
+            <div className="nav-company" title={`Active company: ${user?.email || ''}`}>
+              <Building2 size={18} />
+              <select
+                className="company-switcher"
+                value={activeCompanyId || ''}
+                onChange={(e) => setActiveCompanyId(e.target.value)}
+                aria-label="Active company"
+              >
+                {companies.map(c => (
+                  <option key={c.id} value={c.id}>{c.code}</option>
+                ))}
+              </select>
+            </div>
+          )}
 
           <div className="nav-right-divider"></div>
 

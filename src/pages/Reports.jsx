@@ -5,6 +5,7 @@ import {
   PieChart, Pie, Cell
 } from 'recharts';
 import { insforge } from '../lib/insforge';
+import { useCompany } from '../contexts/CompanyContext';
 import './Pages.css';
 
 const COLORS = ['#2563eb', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899'];
@@ -16,6 +17,7 @@ const sumFields = (obj, fields) => fields.reduce((acc, f) => acc + (Number(obj[f
 const formatRp = (v) => 'Rp ' + (Number(v) || 0).toLocaleString('id-ID');
 
 const Reports = () => {
+  const { activeCompanyId } = useCompany();
   const [activeTab, setActiveTab] = useState('utilization');
   
   // Data State
@@ -31,18 +33,20 @@ const Reports = () => {
   const [endDate, setEndDate] = useState('');
 
   useEffect(() => {
+    if (!activeCompanyId) return;
     fetchAllData();
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeCompanyId]);
 
   const fetchAllData = async () => {
     try {
       setLoading(true);
       const [empRes, projRes, clientRes, assignRes, payRes] = await Promise.all([
-        insforge.database.from('employees').select('*').order('name'),
-        insforge.database.from('projects').select('*').order('project_name'),
-        insforge.database.from('clients').select('*').order('name'),
+        insforge.database.from('employees').select('*').eq('company_id', activeCompanyId).order('name'),
+        insforge.database.from('projects').select('*').eq('company_id', activeCompanyId).order('project_name'),
+        insforge.database.from('clients').select('*').eq('company_id', activeCompanyId).order('name'),
         insforge.database.from('project_assignments').select('*'),
-        insforge.database.from('payroll').select('*'),
+        insforge.database.from('payroll').select('*').eq('company_id', activeCompanyId),
       ]);
 
       if (empRes.data) setEmployees(empRes.data);

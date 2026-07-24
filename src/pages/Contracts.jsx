@@ -1,9 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { Search, Plus, FileText, Edit2, Trash2, Download, Upload, X, AlertTriangle, Clock } from 'lucide-react';
 import { insforge } from '../lib/insforge';
+import { useCompany } from '../contexts/CompanyContext';
 import './Pages.css';
 
 const Contracts = () => {
+  const { activeCompanyId } = useCompany();
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [contracts, setContracts] = useState([]);
@@ -24,9 +26,11 @@ const Contracts = () => {
   });
 
   useEffect(() => {
+    if (!activeCompanyId) return;
     fetchContracts();
     fetchEmployees();
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeCompanyId]);
 
   const fetchContracts = async () => {
     try {
@@ -34,6 +38,7 @@ const Contracts = () => {
       const { data, error } = await insforge
         .database.from('contracts')
         .select('*')
+        .eq('company_id', activeCompanyId)
         .order('start_date');
       
       if (error) throw error;
@@ -67,6 +72,7 @@ const Contracts = () => {
       const { data, error } = await insforge
         .database.from('employees')
         .select('id, name, position')
+        .eq('company_id', activeCompanyId)
         .order('name');
       if (!error && data) setEmployees(data);
     } catch (error) {
@@ -151,6 +157,7 @@ const Contracts = () => {
         ...formData,
         start_date: formData.start_date || null,
         end_date: formData.end_date || null,
+        company_id: activeCompanyId,
         ...(documentUrl && { document_url: documentUrl })
       };
       

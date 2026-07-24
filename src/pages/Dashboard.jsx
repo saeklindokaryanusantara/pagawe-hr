@@ -13,27 +13,31 @@ import {
   Cell
 } from 'recharts';
 import { insforge } from '../lib/insforge';
+import { useCompany } from '../contexts/CompanyContext';
 import './Dashboard.css';
 
 const COLORS = ['#2563eb', '#e5e7eb'];
 
 const Dashboard = () => {
+  const { activeCompanyId } = useCompany();
   const [kpiData, setKpiData] = useState({ assignedStaff: 0, idleStaff: 0, activeProjects: 0, utilizationRate: 0 });
   const [topProjectsData, setTopProjectsData] = useState([]);
   const [utilizationData, setUtilizationData] = useState([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    if (!activeCompanyId) return;
     fetchDashboardData();
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeCompanyId]);
 
   const fetchDashboardData = async () => {
     try {
       setLoading(true);
       
       const [empRes, projRes, assignRes] = await Promise.all([
-        insforge.database.from('employees').select('*'),
-        insforge.database.from('projects').select('*'),
+        insforge.database.from('employees').select('*').eq('company_id', activeCompanyId),
+        insforge.database.from('projects').select('*').eq('company_id', activeCompanyId),
         insforge.database.from('project_assignments').select('*'),
       ]);
 

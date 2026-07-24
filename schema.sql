@@ -27,9 +27,20 @@ CREATE TABLE departments (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
+-- Companies table (entities). Core data is scoped by company_id.
+CREATE TABLE companies (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    code TEXT UNIQUE NOT NULL,
+    name TEXT NOT NULL,
+    address TEXT,
+    logo_url TEXT,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
 -- Employees table
 CREATE TABLE employees (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    company_id UUID REFERENCES companies(id),
     name TEXT NOT NULL,
     email TEXT UNIQUE NOT NULL,
     phone TEXT,
@@ -52,6 +63,7 @@ CREATE TABLE employees (
 -- Clients table
 CREATE TABLE clients (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    company_id UUID REFERENCES companies(id),
     name TEXT NOT NULL,
     email TEXT,
     phone TEXT,
@@ -64,6 +76,7 @@ CREATE TABLE clients (
 -- Projects table
 CREATE TABLE projects (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    company_id UUID REFERENCES companies(id),
     project_name TEXT NOT NULL,
     client_id UUID NOT NULL REFERENCES clients(id) ON DELETE RESTRICT,
     location TEXT,
@@ -87,6 +100,7 @@ CREATE TABLE project_assignments (
 -- Contracts table
 CREATE TABLE contracts (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    company_id UUID REFERENCES companies(id),
     employee_id UUID NOT NULL REFERENCES employees(id) ON DELETE CASCADE,
     contract_type contract_type NOT NULL,
     contract_status contract_status NOT NULL DEFAULT 'Pending',
@@ -109,6 +123,7 @@ CREATE TABLE employee_documents (
 -- Payroll table (Pengolahan Absensi & Rekap Gaji) - one recap per employee per period
 CREATE TABLE payroll (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    company_id UUID REFERENCES companies(id),
     employee_id UUID NOT NULL REFERENCES employees(id) ON DELETE CASCADE,
     period_month INT NOT NULL CHECK (period_month BETWEEN 1 AND 12),
     period_year INT NOT NULL CHECK (period_year BETWEEN 2000 AND 2100),
@@ -159,10 +174,16 @@ CREATE INDEX idx_project_assignments_project_id ON project_assignments(project_i
 CREATE INDEX idx_contracts_employee_id ON contracts(employee_id);
 CREATE INDEX idx_payroll_employee_id ON payroll(employee_id);
 CREATE INDEX idx_payroll_period ON payroll(period_year, period_month);
+CREATE INDEX idx_employees_company_id ON employees(company_id);
+CREATE INDEX idx_clients_company_id ON clients(company_id);
+CREATE INDEX idx_projects_company_id ON projects(company_id);
+CREATE INDEX idx_contracts_company_id ON contracts(company_id);
+CREATE INDEX idx_payroll_company_id ON payroll(company_id);
 
 -- 3. Enable RLS on all tables
 ALTER TABLE profiles ENABLE ROW LEVEL SECURITY;
 ALTER TABLE departments ENABLE ROW LEVEL SECURITY;
+ALTER TABLE companies ENABLE ROW LEVEL SECURITY;
 ALTER TABLE employees ENABLE ROW LEVEL SECURITY;
 ALTER TABLE clients ENABLE ROW LEVEL SECURITY;
 ALTER TABLE projects ENABLE ROW LEVEL SECURITY;
@@ -181,6 +202,11 @@ CREATE POLICY "Allow authenticated users to update profiles" ON profiles FOR UPD
 CREATE POLICY "Allow authenticated users to delete profiles" ON profiles FOR DELETE TO authenticated USING (id = (select auth.uid()));
 
 -- Business tables: Restrict to valid internal users (must exist in profiles)
+CREATE POLICY "Allow authenticated users to read companies" ON companies FOR SELECT TO authenticated USING (EXISTS (SELECT 1 FROM profiles WHERE id = (select auth.uid())));
+CREATE POLICY "Allow authenticated users to insert companies" ON companies FOR INSERT TO authenticated WITH CHECK (EXISTS (SELECT 1 FROM profiles WHERE id = (select auth.uid())));
+CREATE POLICY "Allow authenticated users to update companies" ON companies FOR UPDATE TO authenticated USING (EXISTS (SELECT 1 FROM profiles WHERE id = (select auth.uid())));
+CREATE POLICY "Allow authenticated users to delete companies" ON companies FOR DELETE TO authenticated USING (EXISTS (SELECT 1 FROM profiles WHERE id = (select auth.uid())));
+
 CREATE POLICY "Allow authenticated users to read departments" ON departments FOR SELECT TO authenticated USING (EXISTS (SELECT 1 FROM profiles WHERE id = (select auth.uid())));
 CREATE POLICY "Allow authenticated users to insert departments" ON departments FOR INSERT TO authenticated WITH CHECK (EXISTS (SELECT 1 FROM profiles WHERE id = (select auth.uid())));
 CREATE POLICY "Allow authenticated users to update departments" ON departments FOR UPDATE TO authenticated USING (EXISTS (SELECT 1 FROM profiles WHERE id = (select auth.uid())));

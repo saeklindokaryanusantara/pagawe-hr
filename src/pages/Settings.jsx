@@ -1,12 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import { Settings as SettingsIcon, Plus, Edit2, Trash2, Save, X, Building2, Upload } from 'lucide-react';
 import { insforge } from '../lib/insforge';
+import { useCompany } from '../contexts/CompanyContext';
 import './Pages.css';
 
 // Max logo file size (stored inline as a data URI in the DB).
 const MAX_LOGO_BYTES = 400 * 1024; // 400 KB
 
 const Settings = () => {
+  const { activeCompany, activeCompanyId, refreshCompanies } = useCompany();
   const [departments, setDepartments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [editingId, setEditingId] = useState(null);
@@ -14,39 +16,27 @@ const Settings = () => {
   // Form State for Adding/Editing
   const [formData, setFormData] = useState({ name: '', description: '' });
 
-  // Company profile (payslip) state
-  const [company, setCompany] = useState({ company_name: '', company_address: '', logo_url: '' });
-  const [companyLoading, setCompanyLoading] = useState(true);
+  // Company profile (payslip) state — edits the ACTIVE company (companies table).
+  const [company, setCompany] = useState({ name: '', address: '', logo_url: '' });
+  const companyLoading = !activeCompany;
   const [companySaving, setCompanySaving] = useState(false);
   const [companySaved, setCompanySaved] = useState(false);
 
   useEffect(() => {
     fetchDepartments();
-    fetchCompany();
   }, []);
 
-  const fetchCompany = async () => {
-    try {
-      setCompanyLoading(true);
-      const { data, error } = await insforge.database
-        .from('company_settings')
-        .select('company_name, company_address, logo_url')
-        .eq('id', 1)
-        .single();
-      if (error) throw error;
-      if (data) {
-        setCompany({
-          company_name: data.company_name || '',
-          company_address: data.company_address || '',
-          logo_url: data.logo_url || ''
-        });
-      }
-    } catch (error) {
-      console.error('Error fetching company settings:', error.message);
-    } finally {
-      setCompanyLoading(false);
+  // Populate the form from the active company whenever it changes.
+  useEffect(() => {
+    if (activeCompany) {
+      setCompany({
+        name: activeCompany.name || '',
+        address: activeCompany.address || '',
+        logo_url: activeCompany.logo_url || ''
+      });
+      setCompanySaved(false);
     }
-  };
+  }, [activeCompany]);
 
   const handleLogoChange = (e) => {
     const file = e.target.files?.[0];
@@ -70,23 +60,24 @@ const Settings = () => {
 
   const handleSaveCompany = async (e) => {
     e.preventDefault();
+    if (!activeCompanyId) return;
     try {
       setCompanySaving(true);
       setCompanySaved(false);
       const payload = {
-        company_name: company.company_name.trim() || null,
-        company_address: company.company_address.trim() || null,
-        logo_url: company.logo_url || null,
-        updated_at: new Date().toISOString()
+        name: company.name.trim() || activeCompany?.name || '',
+        address: company.address.trim() || null,
+        logo_url: company.logo_url || null
       };
       const { error } = await insforge.database
-        .from('company_settings')
+        .from('companies')
         .update(payload)
-        .eq('id', 1);
+        .eq('id', activeCompanyId);
       if (error) throw error;
+      await refreshCompanies();
       setCompanySaved(true);
     } catch (error) {
-      console.error('Error saving company settings:', error.message, error);
+      console.error('Error saving company:', error.message, error);
       alert('Failed to save company profile: ' + (error.message || JSON.stringify(error)));
     } finally {
       setCompanySaving(false);
@@ -162,7 +153,7 @@ const Settings = () => {
       <div className="card" style={{marginBottom: '2rem'}}>
         <div className="flex justify-between items-center" style={{marginBottom: '1rem', borderBottom: '1px solid var(--border-color)', paddingBottom: '1rem'}}>
           <h2 className="card-title" style={{margin: 0, display: 'flex', alignItems: 'center', gap: '0.5rem'}}>
-            <Building2 size={20} /> Company Profile (Payslip)
+            <Building2 size={20} /> Company Profile (Payslip){activeCompany ? ` — ${activeCompany.code}` : ''}
           </h2>
         </div>
 
@@ -171,15 +162,15 @@ const Settings = () => {
         ) : (
           <form onSubmit={handleSaveCompany}>
             <p style={{fontSize: '0.85rem', color: 'var(--text-muted)', marginTop: 0, marginBottom: '1rem'}}>
-              These details appear on the header of every printed payslip.
+              These details appear on the payslip header for the active company. Switch the company from the selector in the top bar.
             </p>
             <div className="form-row">
               <label className="form-label">Company Name</label>
               <input
                 type="text"
                 className="form-control"
-                value={company.company_name}
-                onChange={e => { setCompany({...company, company_name: e.target.value}); setCompanySaved(false); }}
+                value={company.name}
+                onChange={e => { setCompany({...company, name: e.target.value}); setCompanySaved(false); }}
                 placeholder="e.g. PT. SAEKLINDO KARYA NUSANTARA"
               />
             </div>
@@ -188,8 +179,8 @@ const Settings = () => {
               <textarea
                 className="form-control"
                 rows={2}
-                value={company.company_address}
-                onChange={e => { setCompany({...company, company_address: e.target.value}); setCompanySaved(false); }}
+                value={company.address}
+                onChange={e => { setCompany({...company, address: e.target.value}); setCompanySaved(false); }}
                 placeholder="Full company address..."
               />
             </div>

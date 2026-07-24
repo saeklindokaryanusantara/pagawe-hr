@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Search, Plus, Building2, Edit2, Trash2, Mail, Phone, X } from 'lucide-react';
 import { insforge } from '../lib/insforge';
+import { useCompany } from '../contexts/CompanyContext';
 import './Pages.css';
 
 // Industry Type options for the Add/Edit Client form.
@@ -12,6 +13,7 @@ const INDUSTRY_TYPES = [
 ];
 
 const Clients = () => {
+  const { activeCompanyId } = useCompany();
   const [searchTerm, setSearchTerm] = useState('');
   const [clients, setClients] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -30,8 +32,10 @@ const Clients = () => {
   });
 
   useEffect(() => {
+    if (!activeCompanyId) return;
     fetchClients();
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeCompanyId]);
 
   const fetchClients = async () => {
     try {
@@ -39,6 +43,7 @@ const Clients = () => {
       const { data, error } = await insforge
         .database.from('clients')
         .select('*')
+        .eq('company_id', activeCompanyId)
         .order('name');
       
       if (error) throw error;
@@ -102,8 +107,8 @@ const Clients = () => {
         // Insert
         const { error } = await insforge
           .database.from('clients')
-          .insert([formData]);
-        
+          .insert([{ ...formData, company_id: activeCompanyId }]);
+
         if (error) throw error;
       }
       handleCloseModal();

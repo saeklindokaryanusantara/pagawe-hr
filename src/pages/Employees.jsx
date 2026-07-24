@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { Search, Plus, Edit2, Eye, Trash2, Download, Upload, X } from 'lucide-react';
 import { insforge } from '../lib/insforge';
+import { useCompany } from '../contexts/CompanyContext';
 import './Pages.css';
 
 // PTKP status options (used for automatic PPh21 / TER calculation in Payroll).
@@ -17,6 +18,7 @@ const PTKP_OPTIONS = [
 ];
 
 const Employees = () => {
+  const { activeCompanyId } = useCompany();
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [departmentFilter, setDepartmentFilter] = useState('');
@@ -55,10 +57,15 @@ const Employees = () => {
   });
 
   useEffect(() => {
-    fetchEmployees();
-    fetchProjects();
     fetchDepartments();
   }, []);
+
+  useEffect(() => {
+    if (!activeCompanyId) return;
+    fetchEmployees();
+    fetchProjects();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeCompanyId]);
 
   const fetchDepartments = async () => {
     try {
@@ -73,7 +80,7 @@ const Employees = () => {
     try {
       setLoading(true);
       const [empRes, contRes, projAssignRes] = await Promise.all([
-        insforge.database.from('employees').select('*').order('name'),
+        insforge.database.from('employees').select('*').eq('company_id', activeCompanyId).order('name'),
         insforge.database.from('contracts').select('*'),
         insforge.database.from('project_assignments').select('*')
       ]);
@@ -123,6 +130,7 @@ const Employees = () => {
       const { data, error } = await insforge
         .database.from('projects')
         .select('id, project_name, status')
+        .eq('company_id', activeCompanyId)
         .order('project_name');
       if (error) throw error;
       if (data) setProjects(data);
@@ -222,7 +230,8 @@ const Employees = () => {
             position: values[3] || 'Staff',
             department: values[4] || 'General',
             status: 'Active',
-            assignment_type: 'Regular'
+            assignment_type: 'Regular',
+            company_id: activeCompanyId
           });
         }
       }
@@ -309,6 +318,8 @@ const Employees = () => {
       // Normalize bank text: empty -> null
       employeeData.bank_name = employeeData.bank_name?.trim() || null;
       employeeData.bank_account = employeeData.bank_account?.trim() || null;
+      // Scope to the active company.
+      employeeData.company_id = activeCompanyId;
 
       let newEmployeeId = editingId;
 
