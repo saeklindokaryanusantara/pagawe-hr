@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { BarChart3, Users, Briefcase, Building2, Download, Calendar } from 'lucide-react';
+import { BarChart3, Users, Briefcase, Building2, Download, Calendar, Wallet } from 'lucide-react';
 import { 
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
   PieChart, Pie, Cell
@@ -9,6 +9,12 @@ import './Pages.css';
 
 const COLORS = ['#2563eb', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899'];
 
+const MONTHS_ID = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+const PAYROLL_EARNINGS = ['basic_salary', 'position_allowance', 'overtime_allowance', 'bpjs_allowance'];
+const PAYROLL_DEDUCTIONS = ['deduction_kasbon', 'deduction_training', 'deduction_tax', 'deduction_other'];
+const sumFields = (obj, fields) => fields.reduce((acc, f) => acc + (Number(obj[f]) || 0), 0);
+const formatRp = (v) => 'Rp ' + (Number(v) || 0).toLocaleString('id-ID');
+
 const Reports = () => {
   const [activeTab, setActiveTab] = useState('utilization');
   
@@ -17,6 +23,7 @@ const Reports = () => {
   const [projects, setProjects] = useState([]);
   const [clients, setClients] = useState([]);
   const [assignments, setAssignments] = useState([]);
+  const [payroll, setPayroll] = useState([]);
   const [loading, setLoading] = useState(true);
 
   // Filter State
@@ -30,17 +37,19 @@ const Reports = () => {
   const fetchAllData = async () => {
     try {
       setLoading(true);
-      const [empRes, projRes, clientRes, assignRes] = await Promise.all([
+      const [empRes, projRes, clientRes, assignRes, payRes] = await Promise.all([
         insforge.database.from('employees').select('*').order('name'),
         insforge.database.from('projects').select('*').order('project_name'),
         insforge.database.from('clients').select('*').order('name'),
         insforge.database.from('project_assignments').select('*'),
+        insforge.database.from('payroll').select('*'),
       ]);
-      
+
       if (empRes.data) setEmployees(empRes.data);
       if (projRes.data) setProjects(projRes.data);
       if (clientRes.data) setClients(clientRes.data);
       if (assignRes.data) setAssignments(assignRes.data);
+      if (payRes.data) setPayroll(payRes.data);
     } catch (error) {
       console.error('Error fetching report data:', error.message);
     } finally {
@@ -64,6 +73,12 @@ const Reports = () => {
   // We'll filter them just to be complete.
   const filteredEmployees = employees.filter(e => isDateInRange(e.hire_date || e.created_at));
   const filteredClients = clients.filter(c => isDateInRange(c.created_at));
+  const filteredPayroll = payroll.filter(p => isDateInRange(p.created_at));
+
+  const getEmployeeName = (employeeId) => {
+    const e = employees.find(emp => String(emp.id) === String(employeeId));
+    return e ? e.name : '-';
+  };
 
   // --- Computed Data ---
   const activeEmployees = filteredEmployees.filter(e => e.status === 'Active');
@@ -262,11 +277,65 @@ const Reports = () => {
     </div>
   );
 
+  const renderPayroll = () => {
+    const totals = filteredPayroll.reduce((acc, p) => {
+      const e = sumFields(p, PAYROLL_EARNINGS);
+      const d = sumFields(p, PAYROLL_DEDUCTIONS);
+      acc.earnings += e; acc.deductions += d; acc.net += (e - d);
+      return acc;
+    }, { earnings: 0, deductions: 0, net: 0 });
+
+    return (
+      <div className="table-container">
+        <table className="data-table">
+          <thead>
+            <tr>
+              <th>Personil</th>
+              <th>Periode</th>
+              <th>Absensi</th>
+              <th style={{ textAlign: 'right' }}>Total Pendapatan</th>
+              <th style={{ textAlign: 'right' }}>Total Potongan</th>
+              <th style={{ textAlign: 'right' }}>Gaji Bersih (THP)</th>
+            </tr>
+          </thead>
+          <tbody>
+            {filteredPayroll.map(p => {
+              const e = sumFields(p, PAYROLL_EARNINGS);
+              const d = sumFields(p, PAYROLL_DEDUCTIONS);
+              return (
+                <tr key={p.id}>
+                  <td><span className="font-medium">{getEmployeeName(p.employee_id)}</span></td>
+                  <td>{MONTHS_ID[(p.period_month || 1) - 1]} {p.period_year}</td>
+                  <td className="text-muted">{p.present_days}/{p.work_days} hari</td>
+                  <td style={{ textAlign: 'right', color: '#10b981' }}>{formatRp(e)}</td>
+                  <td style={{ textAlign: 'right', color: '#ef4444' }}>{formatRp(d)}</td>
+                  <td style={{ textAlign: 'right', fontWeight: 700 }}>{formatRp(e - d)}</td>
+                </tr>
+              );
+            })}
+            {filteredPayroll.length === 0 && <tr><td colSpan="6" style={{ textAlign: 'center', padding: '2rem' }}>Tidak ada data payroll untuk rentang tanggal ini.</td></tr>}
+          </tbody>
+          {filteredPayroll.length > 0 && (
+            <tfoot>
+              <tr style={{ fontWeight: 700, borderTop: '2px solid #e5e7eb' }}>
+                <td colSpan="3">Total ({filteredPayroll.length} rekap)</td>
+                <td style={{ textAlign: 'right', color: '#10b981' }}>{formatRp(totals.earnings)}</td>
+                <td style={{ textAlign: 'right', color: '#ef4444' }}>{formatRp(totals.deductions)}</td>
+                <td style={{ textAlign: 'right', color: 'var(--primary-blue)' }}>{formatRp(totals.net)}</td>
+              </tr>
+            </tfoot>
+          )}
+        </table>
+      </div>
+    );
+  };
+
   const tabs = [
     { id: 'utilization', label: 'Utilization', icon: BarChart3 },
     { id: 'projects', label: 'Projects', icon: Briefcase },
     { id: 'employees', label: 'Employees', icon: Users },
     { id: 'clients', label: 'Clients', icon: Building2 },
+    { id: 'payroll', label: 'Payroll', icon: Wallet },
   ];
 
   // --- Export Helper ---
@@ -312,6 +381,20 @@ const Reports = () => {
         'Active Projects': getProjectCountForClient(client.id)
       }));
       filename = 'clients_report.csv';
+    } else if (activeTab === 'payroll') {
+      dataToExport = filteredPayroll.map(p => {
+        const e = sumFields(p, PAYROLL_EARNINGS);
+        const d = sumFields(p, PAYROLL_DEDUCTIONS);
+        return {
+          'Personil': getEmployeeName(p.employee_id),
+          'Periode': `${MONTHS_ID[(p.period_month || 1) - 1]} ${p.period_year}`,
+          'Absensi': `${p.present_days}/${p.work_days}`,
+          'Total Pendapatan': e,
+          'Total Potongan': d,
+          'Gaji Bersih': e - d
+        };
+      });
+      filename = 'payroll_report.csv';
     }
 
     if (dataToExport.length === 0) {
@@ -444,6 +527,7 @@ const Reports = () => {
           {activeTab === 'projects' && renderProjects()}
           {activeTab === 'employees' && renderEmployees()}
           {activeTab === 'clients' && renderClients()}
+          {activeTab === 'payroll' && renderPayroll()}
         </>
       )}
     </div>

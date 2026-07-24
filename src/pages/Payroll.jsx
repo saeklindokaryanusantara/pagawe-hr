@@ -148,8 +148,9 @@ const Payroll = () => {
       const next = { ...prev, [field]: value };
       // Auto-prefill basic salary from employee master when picking an employee
       if (field === 'employee_id') {
+        // Auto-isi Gaji Pokok dari data karyawan (employees.salary) saat personil dipilih.
         const emp = employeeById[String(value)];
-        if (emp && (!prev.basic_salary || num(prev.basic_salary) === 0) && emp.salary) {
+        if (emp && emp.salary != null && emp.salary !== '') {
           next.basic_salary = emp.salary;
         }
       }
@@ -266,8 +267,23 @@ const Payroll = () => {
     document.body.removeChild(link);
   };
 
-  // --- Print payslip ---
-  const handlePrintSlip = (record) => {
+  // --- Payslip (dipakai untuk cetak satu maupun massal) ---
+  const slipStyles = `
+    body{font-family:Arial,Helvetica,sans-serif;color:#1f2937;margin:0;padding:0}
+    .slip{padding:32px;max-width:640px;margin:0 auto;box-sizing:border-box}
+    .slip + .slip{border-top:1px dashed #cbd5e1}
+    h1{font-size:20px;margin:0 0 4px} .muted{color:#6b7280;font-size:13px}
+    .meta{margin:16px 0;font-size:14px} .meta div{margin-bottom:2px}
+    table{width:100%;border-collapse:collapse;margin-top:8px;font-size:14px}
+    td{padding:6px 8px;border-bottom:1px solid #e5e7eb}
+    .section-title{margin-top:24px;font-weight:700;font-size:15px;border-bottom:2px solid #2563eb;padding-bottom:4px}
+    .total td{font-weight:700;border-bottom:none}
+    .net{margin-top:24px;padding:14px 16px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;display:flex;justify-content:space-between;font-size:16px;font-weight:700}
+    .toolbar{padding:16px 32px;background:#fff;border-bottom:1px solid #e5e7eb}
+    @media print{.toolbar{display:none} .slip{page-break-after:always} .slip:last-child{page-break-after:auto} .slip + .slip{border-top:none}}
+  `;
+
+  const buildSlip = (record) => {
     const emp = employeeById[String(record.employee_id)] || {};
     const t = rowTotals(record);
     const earningsRows = [
@@ -283,18 +299,7 @@ const Payroll = () => {
       ['Potongan Lain-lain', record.deduction_other]
     ];
     const tr = (label, val) => `<tr><td>${label}</td><td style="text-align:right">${formatRp(val)}</td></tr>`;
-    const html = `<!doctype html><html><head><meta charset="utf-8"><title>Slip Gaji - ${getEmpName(record.employee_id)}</title>
-      <style>
-        body{font-family:Arial,Helvetica,sans-serif;color:#1f2937;padding:32px;max-width:640px;margin:auto}
-        h1{font-size:20px;margin:0 0 4px} .muted{color:#6b7280;font-size:13px}
-        .meta{margin:16px 0;font-size:14px} .meta div{margin-bottom:2px}
-        table{width:100%;border-collapse:collapse;margin-top:8px;font-size:14px}
-        td{padding:6px 8px;border-bottom:1px solid #e5e7eb}
-        .section-title{margin-top:24px;font-weight:700;font-size:15px;border-bottom:2px solid #2563eb;padding-bottom:4px}
-        .total td{font-weight:700;border-bottom:none}
-        .net{margin-top:24px;padding:14px 16px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;display:flex;justify-content:space-between;font-size:16px;font-weight:700}
-        @media print{button{display:none}}
-      </style></head><body>
+    return `<div class="slip">
       <h1>Slip Gaji Karyawan</h1>
       <div class="muted">Pagawe HR — Periode ${MONTHS[periodMonth - 1]} ${periodYear}</div>
       <div class="meta">
@@ -310,18 +315,42 @@ const Payroll = () => {
         <tr class="total"><td>Total Pendapatan</td><td style="text-align:right">${formatRp(t.earnings)}</td></tr></table>
       <div class="section-title">Potongan</div>
       <table>${deductionRows.map(r => tr(r[0], r[1])).join('')}
-        ${record.deduction_other > 0 ? `<tr><td colspan="2" class="muted">Ket: ${record.deduction_other_notes || '-'}</td></tr>` : ''}
+        ${num(record.deduction_other) > 0 ? `<tr><td colspan="2" class="muted">Ket: ${record.deduction_other_notes || '-'}</td></tr>` : ''}
         <tr class="total"><td>Total Potongan</td><td style="text-align:right">${formatRp(t.deductions)}</td></tr></table>
       <div class="net"><span>Gaji Bersih (Take Home Pay)</span><span>${formatRp(t.net)}</span></div>
-      <div style="margin-top:24px"><button onclick="window.print()">Cetak</button></div>
-      </body></html>`;
+    </div>`;
+  };
+
+  const openPrintWindow = (title, bodyHtml) => {
     const w = window.open('', '_blank');
     if (!w) {
       alert('Popup diblokir. Izinkan popup untuk mencetak slip gaji.');
       return;
     }
-    w.document.write(html);
+    w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${title}</title><style>${slipStyles}</style></head><body>
+      <div class="toolbar"><button onclick="window.print()">Cetak / Print</button></div>
+      ${bodyHtml}
+      </body></html>`);
     w.document.close();
+  };
+
+  const handlePrintSlip = (record) => {
+    openPrintWindow(`Slip Gaji - ${getEmpName(record.employee_id)}`, buildSlip(record));
+  };
+
+  // Cetak semua slip pada periode terpilih (mengikuti filter pencarian) dalam satu dokumen.
+  const handlePrintAll = () => {
+    const list = records.filter(r =>
+      getEmpName(r.employee_id).toLowerCase().includes(searchTerm.toLowerCase())
+    );
+    if (list.length === 0) {
+      alert('Tidak ada slip untuk dicetak pada periode ini.');
+      return;
+    }
+    openPrintWindow(
+      `Slip Gaji - ${MONTHS[periodMonth - 1]} ${periodYear} (${list.length} personil)`,
+      list.map(buildSlip).join('')
+    );
   };
 
   const filteredRecords = records.filter(r =>
@@ -342,6 +371,10 @@ const Payroll = () => {
         <div className="page-header">
           <h1 className="page-title">Absensi &amp; Rekap Gaji</h1>
           <div style={{ display: 'flex', gap: '0.5rem' }}>
+            <button className="btn btn-secondary" onClick={handlePrintAll} disabled={records.length === 0}>
+              <Printer size={18} />
+              Cetak Semua Slip
+            </button>
             <button className="btn btn-secondary" onClick={handleExportCSV}>
               <Download size={18} />
               Export CSV
@@ -461,7 +494,7 @@ const Payroll = () => {
               <button className="btn-close" onClick={() => setIsModalOpen(false)}><X size={20} /></button>
             </div>
 
-            <form onSubmit={handleSubmit}>
+            <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, overflow: 'hidden' }}>
               <div className="modal-body">
                 {/* Employee selector */}
                 <div className="form-row">
