@@ -97,7 +97,7 @@ const Payroll = () => {
     try {
       const { data, error } = await insforge.database
         .from('employees')
-        .select('id, name, position, department, salary, status')
+        .select('id, name, email, position, department, salary, position_allowance, bpjs_allowance, bank_name, bank_account, status')
         .order('name');
       if (error) throw error;
       if (data) setEmployees(data);
@@ -219,11 +219,14 @@ const Payroll = () => {
       if (field === 'project_id') {
         next.employee_id = '';
       }
-      // Auto-fill Basic Salary from the employee master (employees.salary) on selection.
+      // Auto-fill earnings from the employee master on selection:
+      // Basic Salary (employees.salary), Position Allowance, and BPJS Allowance.
       if (field === 'employee_id') {
         const emp = employeeById[String(value)];
-        if (emp && emp.salary != null && emp.salary !== '') {
-          next.basic_salary = emp.salary;
+        if (emp) {
+          if (emp.salary != null && emp.salary !== '') next.basic_salary = emp.salary;
+          if (emp.position_allowance != null && emp.position_allowance !== '') next.position_allowance = emp.position_allowance;
+          if (emp.bpjs_allowance != null && emp.bpjs_allowance !== '') next.bpjs_allowance = emp.bpjs_allowance;
         }
       }
       return next;
@@ -347,24 +350,51 @@ const Payroll = () => {
   };
 
   // --- Payslip (used for single and bulk print) ---
+  // Company profile shown on every payslip header.
+  const COMPANY = {
+    name: 'PT. SAEKLINDO KARYA NUSANTARA',
+    address: 'Ruko Sentra Kranji Baru, Jl. Bintara Raya No.12F Kranji, Bekasi Barat – Kota Bekasi'
+  };
   const slipStyles = `
+    *{box-sizing:border-box}
     body{font-family:Arial,Helvetica,sans-serif;color:#1f2937;margin:0;padding:0}
-    .slip{padding:32px;max-width:640px;margin:0 auto;box-sizing:border-box}
-    .slip + .slip{border-top:1px dashed #cbd5e1}
-    h1{font-size:20px;margin:0 0 4px} .muted{color:#6b7280;font-size:13px}
-    .meta{margin:16px 0;font-size:14px} .meta div{margin-bottom:2px}
-    table{width:100%;border-collapse:collapse;margin-top:8px;font-size:14px}
-    td{padding:6px 8px;border-bottom:1px solid #e5e7eb}
-    .section-title{margin-top:24px;font-weight:700;font-size:15px;border-bottom:2px solid #2563eb;padding-bottom:4px}
-    .total td{font-weight:700;border-bottom:none}
-    .net{margin-top:24px;padding:14px 16px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;display:flex;justify-content:space-between;font-size:16px;font-weight:700}
+    .slip{padding:36px 40px;max-width:820px;margin:0 auto}
+    .slip + .slip{page-break-before:always}
+    .ps-head{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:8px}
+    .ps-head img{height:46px;width:auto;object-fit:contain}
+    .ps-title{flex:1;text-align:center;font-size:26px;font-weight:800;margin:0;color:#111827;letter-spacing:.3px}
+    .ps-brand{font-size:22px;font-weight:800;color:#1d4ed8}
+    .ps-brand small{display:block;font-size:9px;font-weight:600;letter-spacing:2px;color:#3b82f6}
+    hr.ps-rule{border:none;border-top:2px solid #111827;margin:14px 0}
+    .ps-section{font-size:17px;font-weight:800;margin:0 0 10px;color:#111827}
+    .kv{display:grid;grid-template-columns:150px 12px 1fr;font-size:13.5px;margin-bottom:6px}
+    .kv .k{color:#111827}
+    .emp-grid{display:grid;grid-template-columns:1fr 1fr;column-gap:40px}
+    hr.ps-thin{border:none;border-top:1px solid #cbd5e1;margin:14px 0}
+    .ed-wrap{display:flex;gap:0;margin-top:4px}
+    .ed-col{flex:1;padding:0 26px}
+    .ed-col.left{padding-left:0;border-right:1.5px solid #93c5fd}
+    .ed-col.right{padding-right:0}
+    .ed-title{font-size:17px;font-weight:800;margin:0 0 12px;color:#111827}
+    .ed-row{display:flex;justify-content:space-between;font-size:13.5px;margin-bottom:9px}
+    .ed-row .amt{white-space:nowrap;padding-left:16px}
+    .ed-note{font-size:11.5px;color:#6b7280;margin:-4px 0 9px}
+    .ed-total{display:flex;justify-content:space-between;align-items:baseline;font-size:18px;font-weight:800;margin-top:26px}
+    .net{margin-top:22px;padding:16px 22px;background:#e8f2fe;border-radius:12px;display:flex;justify-content:space-between;align-items:center;font-size:18px;font-weight:800;color:#111827}
     .toolbar{padding:16px 32px;background:#fff;border-bottom:1px solid #e5e7eb}
-    @media print{.toolbar{display:none} .slip{page-break-after:always} .slip:last-child{page-break-after:auto} .slip + .slip{border-top:none}}
+    .toolbar button{padding:8px 18px;font-size:14px;font-weight:600;color:#fff;background:#1d4ed8;border:none;border-radius:8px;cursor:pointer}
+    @media print{.toolbar{display:none} .slip{padding:24px 28px}}
   `;
 
   const buildSlip = (record) => {
     const emp = employeeById[String(record.employee_id)] || {};
     const t = rowTotals(record);
+    const logo = `${window.location.origin}/logo.png`;
+    const account = emp.bank_account
+      ? `${emp.bank_name ? emp.bank_name + ' - ' : ''}${emp.bank_account}`
+      : '-';
+    const attendance = `${record.present_days}/${record.work_days} days` +
+      (num(record.overtime_hours) > 0 ? ` · OT ${record.overtime_hours} hrs` : '');
     const earningsRows = [
       ['Basic Salary', record.basic_salary],
       ['Position Allowance', record.position_allowance],
@@ -376,28 +406,54 @@ const Payroll = () => {
       ['Training Deduction', record.deduction_training],
       ['BPJS Deduction', record.deduction_bpjs],
       ['Attendance Deduction', record.deduction_attendance],
-      ['Tax (PPH21)', record.deduction_tax],
+      ['Tax (PPh 21)', record.deduction_tax],
       ['Other Deduction', record.deduction_other]
     ];
-    const tr = (label, val) => `<tr><td>${label}</td><td style="text-align:right">${formatRp(val)}</td></tr>`;
+    const kv = (k, v) => `<div class="kv"><span class="k">${k}</span><span>:</span><span>${v}</span></div>`;
+    const edRow = ([label, val]) => `<div class="ed-row"><span>${label}</span><span class="amt">${formatRp(val)}</span></div>`;
     return `<div class="slip">
-      <h1>Employee Payslip</h1>
-      <div class="muted">Pagawe HR — Period ${MONTHS[periodMonth - 1]} ${periodYear}</div>
-      <div class="meta">
-        <div><strong>Name:</strong> ${getEmpName(record.employee_id)}</div>
-        <div><strong>Position:</strong> ${emp.position || '-'}</div>
-        <div><strong>Department:</strong> ${emp.department || '-'}</div>
-        <div><strong>Attendance:</strong> Present ${record.present_days} / ${record.work_days} work days
-          &middot; Sick ${record.sick_days} &middot; Permit ${record.permit_days} &middot; Absent ${record.absent_days}
-          &middot; Overtime ${record.overtime_hours} hrs</div>
+      <div class="ps-head">
+        <img src="${logo}" alt="Company Logo" onerror="this.style.display='none'" />
+        <h1 class="ps-title">Employee Payslip</h1>
+        <div class="ps-brand">Pagawe<small>CARE FOR YOURS</small></div>
       </div>
-      <div class="section-title">Earnings</div>
-      <table>${earningsRows.map(r => tr(r[0], r[1])).join('')}
-        <tr class="total"><td>Total Earnings</td><td style="text-align:right">${formatRp(t.earnings)}</td></tr></table>
-      <div class="section-title">Deductions</div>
-      <table>${deductionRows.map(r => tr(r[0], r[1])).join('')}
-        ${num(record.deduction_other) > 0 ? `<tr><td colspan="2" class="muted">Note: ${record.deduction_other_notes || '-'}</td></tr>` : ''}
-        <tr class="total"><td>Total Deductions</td><td style="text-align:right">${formatRp(t.deductions)}</td></tr></table>
+      <hr class="ps-rule" />
+
+      <div class="ps-section">Company Profile</div>
+      ${kv('Company Name', COMPANY.name)}
+      ${kv('Company Address', COMPANY.address)}
+      <hr class="ps-thin" />
+
+      <div class="ps-section">Employee</div>
+      <div class="emp-grid">
+        <div>
+          ${kv('Name', getEmpName(record.employee_id))}
+          ${kv('Position', emp.position || '-')}
+          ${kv('Department', emp.department || '-')}
+          ${kv('Attendance', attendance)}
+        </div>
+        <div>
+          ${kv('Period', `${MONTHS[periodMonth - 1]} ${periodYear}`)}
+          ${kv('Account Number', account)}
+          ${kv('Email', emp.email || '-')}
+        </div>
+      </div>
+      <hr class="ps-thin" />
+
+      <div class="ed-wrap">
+        <div class="ed-col left">
+          <div class="ed-title">Earnings</div>
+          ${earningsRows.map(edRow).join('')}
+          <div class="ed-total"><span>Total Earnings</span><span>${formatRp(t.earnings)}</span></div>
+        </div>
+        <div class="ed-col right">
+          <div class="ed-title">Deductions</div>
+          ${deductionRows.map(edRow).join('')}
+          ${num(record.deduction_other) > 0 ? `<div class="ed-note">Note: ${record.deduction_other_notes || '-'}</div>` : ''}
+          <div class="ed-total"><span>Total Deductions</span><span>${formatRp(t.deductions)}</span></div>
+        </div>
+      </div>
+
       <div class="net"><span>Net Pay (Take Home Pay)</span><span>${formatRp(t.net)}</span></div>
     </div>`;
   };

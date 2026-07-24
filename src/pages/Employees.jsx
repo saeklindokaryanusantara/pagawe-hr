@@ -32,6 +32,10 @@ const Employees = () => {
     status: 'Active',
     assignment_type: 'Regular',
     salary: '',
+    position_allowance: '',
+    bpjs_allowance: '',
+    bank_name: '',
+    bank_account: '',
     project_id: ''
   });
 
@@ -242,12 +246,16 @@ const Employees = () => {
         status: employee.status || 'Active',
         assignment_type: employee.assignment_type || 'Regular',
         salary: employee.salary ?? '',
+        position_allowance: employee.position_allowance ?? '',
+        bpjs_allowance: employee.bpjs_allowance ?? '',
+        bank_name: employee.bank_name || '',
+        bank_account: employee.bank_account || '',
         project_id: employee.project_id || ''
       });
     } else {
       setEditingId(null);
       setFormData({
-        name: '', email: '', phone: '', position: '', department: '', status: 'Active', assignment_type: 'Regular', salary: '', project_id: ''
+        name: '', email: '', phone: '', position: '', department: '', status: 'Active', assignment_type: 'Regular', salary: '', position_allowance: '', bpjs_allowance: '', bank_name: '', bank_account: '', project_id: ''
       });
     }
     setIsModalOpen(true);
@@ -273,10 +281,14 @@ const Employees = () => {
       const employeeData = { ...formData };
       const selectedProject = employeeData.project_id;
       delete employeeData.project_id; // Remove it from employee insert/update
-      // Normalize salary: empty -> null, otherwise numeric
-      employeeData.salary = (employeeData.salary === '' || employeeData.salary == null)
-        ? null
-        : Number(employeeData.salary);
+      // Normalize numeric money fields: empty -> null, otherwise numeric
+      const toNum = (v) => (v === '' || v == null ? null : Number(v));
+      employeeData.salary = toNum(employeeData.salary);
+      employeeData.position_allowance = toNum(employeeData.position_allowance);
+      employeeData.bpjs_allowance = toNum(employeeData.bpjs_allowance);
+      // Normalize bank text: empty -> null
+      employeeData.bank_name = employeeData.bank_name?.trim() || null;
+      employeeData.bank_account = employeeData.bank_account?.trim() || null;
 
       let newEmployeeId = editingId;
 
@@ -535,6 +547,27 @@ const Employees = () => {
                   <label className="form-label">Basic Salary (Rp)</label>
                   <input type="number" min="0" className="form-control" value={formData.salary} onChange={e => setFormData({...formData, salary: e.target.value})} placeholder="e.g. 5000000" />
                   <span style={{fontSize: '0.75rem', color: 'var(--text-muted)'}}>Used to auto-fill Basic Salary in Payroll.</span>
+                </div>
+                <div style={{display: 'flex', gap: '1rem'}}>
+                  <div className="form-row" style={{flex: 1}}>
+                    <label className="form-label">Position Allowance (Rp)</label>
+                    <input type="number" min="0" className="form-control" value={formData.position_allowance} onChange={e => setFormData({...formData, position_allowance: e.target.value})} placeholder="e.g. 1000000" />
+                  </div>
+                  <div className="form-row" style={{flex: 1}}>
+                    <label className="form-label">BPJS Allowance (Rp)</label>
+                    <input type="number" min="0" className="form-control" value={formData.bpjs_allowance} onChange={e => setFormData({...formData, bpjs_allowance: e.target.value})} placeholder="e.g. 200000" />
+                  </div>
+                </div>
+                <span style={{fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '-0.25rem'}}>Position &amp; BPJS Allowance auto-fill into Payroll like Basic Salary.</span>
+                <div style={{display: 'flex', gap: '1rem'}}>
+                  <div className="form-row" style={{flex: 1}}>
+                    <label className="form-label">Bank Name</label>
+                    <input type="text" className="form-control" value={formData.bank_name} onChange={e => setFormData({...formData, bank_name: e.target.value})} placeholder="e.g. BCA" />
+                  </div>
+                  <div className="form-row" style={{flex: 1}}>
+                    <label className="form-label">Account Number</label>
+                    <input type="text" className="form-control" value={formData.bank_account} onChange={e => setFormData({...formData, bank_account: e.target.value})} placeholder="e.g. 1234567890" />
+                  </div>
                 </div>
                 {formData.assignment_type === 'Project-based' && (
                   <div className="form-row" style={{marginTop: '-0.5rem'}}>
