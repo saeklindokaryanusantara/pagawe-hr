@@ -318,7 +318,7 @@ const Employees = () => {
     const matchesDepartment = departmentFilter === '' || emp.department === departmentFilter;
     const matchesProject =
       projectFilter === '' ||
-      (projectFilter === '__none__'
+      (projectFilter === '__head_office__'
         ? !emp.project_id
         : String(emp.project_id) === String(projectFilter));
     return matchesSearch && matchesStatus && matchesDepartment && matchesProject;
@@ -372,8 +372,8 @@ const Employees = () => {
             ))}
           </select>
           <select className="filter-select" value={projectFilter} onChange={e => setProjectFilter(e.target.value)}>
-            <option value="">All Projects</option>
-            <option value="__none__">— No Project —</option>
+            <option value="">All Assignments</option>
+            <option value="__head_office__">Head Office</option>
             {projects.map(p => (
               <option key={p.id} value={p.id}>{p.project_name}</option>
             ))}
@@ -418,7 +418,7 @@ const Employees = () => {
                 <td>
                   {getProjectName(emp.project_id)
                     ? <span className="badge badge-blue">{getProjectName(emp.project_id)}</span>
-                    : <span className="text-muted">—</span>}
+                    : <span className="badge" style={{ backgroundColor: '#f3f4f6', color: '#6b7280' }}>Head Office</span>}
                 </td>
                 <td>{getStatusBadge(emp.status)}</td>
                 <td>{emp.assignment_type}</td>
