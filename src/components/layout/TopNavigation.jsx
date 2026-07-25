@@ -1,27 +1,51 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { NavLink } from 'react-router-dom';
-import { 
-  Users, 
-  LayoutDashboard, 
-  Building2, 
+import {
+  Users,
+  LayoutDashboard,
+  Building2,
   Briefcase,
   FileText,
   BarChart3,
   Wallet,
   Settings,
-  LogOut
+  LogOut,
+  Check
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useCompany } from '../../contexts/CompanyContext';
 import './TopNavigation.css';
 
 const TopNavigation = () => {
-  const { user, signOut } = useAuth();
-  const { companies, activeCompanyId, setActiveCompanyId } = useCompany();
+  const { signOut } = useAuth();
+  const { companies, activeCompany, activeCompanyId, setActiveCompanyId } = useCompany();
+  const [companyMenuOpen, setCompanyMenuOpen] = useState(false);
+  const companyMenuRef = useRef(null);
 
   const handleLogout = async () => {
     await signOut();
   };
+
+  // Close the company popover on outside click or Escape.
+  useEffect(() => {
+    if (!companyMenuOpen) return;
+
+    const handlePointerDown = (e) => {
+      if (companyMenuRef.current && !companyMenuRef.current.contains(e.target)) {
+        setCompanyMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') setCompanyMenuOpen(false);
+    };
+
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [companyMenuOpen]);
 
   return (
     <nav className="nav-container">
@@ -74,18 +98,46 @@ const TopNavigation = () => {
           </NavLink>
 
           {companies.length > 0 && (
-            <div className="nav-company" title={`Active company: ${user?.email || ''}`}>
-              <Building2 size={18} />
-              <select
-                className="company-switcher"
-                value={activeCompanyId || ''}
-                onChange={(e) => setActiveCompanyId(e.target.value)}
-                aria-label="Active company"
+            <div className="nav-company" ref={companyMenuRef}>
+              <button
+                type="button"
+                className={companyMenuOpen ? 'nav-icon-action active' : 'nav-icon-action'}
+                onClick={() => setCompanyMenuOpen(open => !open)}
+                title={`Active company: ${activeCompany?.name || activeCompany?.code || '-'}`}
+                aria-label="Switch company"
+                aria-haspopup="menu"
+                aria-expanded={companyMenuOpen}
               >
-                {companies.map(c => (
-                  <option key={c.id} value={c.id}>{c.code}</option>
-                ))}
-              </select>
+                <Building2 size={20} />
+              </button>
+
+              {companyMenuOpen && (
+                <div className="company-popover" role="menu">
+                  <div className="company-popover-title">Entitas</div>
+                  {companies.map(c => {
+                    const isActive = String(c.id) === String(activeCompanyId);
+                    return (
+                      <button
+                        key={c.id}
+                        type="button"
+                        role="menuitemradio"
+                        aria-checked={isActive}
+                        className={isActive ? 'company-option active' : 'company-option'}
+                        onClick={() => {
+                          setActiveCompanyId(c.id);
+                          setCompanyMenuOpen(false);
+                        }}
+                      >
+                        <span className="company-option-text">
+                          <span className="company-option-code">{c.code}</span>
+                          {c.name && <span className="company-option-name">{c.name}</span>}
+                        </span>
+                        {isActive && <Check size={16} className="company-option-check" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           )}
 
