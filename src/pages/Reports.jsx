@@ -6,6 +6,7 @@ import {
 } from 'recharts';
 import { insforge } from '../lib/insforge';
 import { useCompany } from '../contexts/CompanyContext';
+import { useAuth } from '../contexts/AuthContext';
 import './Pages.css';
 
 const COLORS = ['#2563eb', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899'];
@@ -18,6 +19,8 @@ const formatRp = (v) => 'Rp ' + (Number(v) || 0).toLocaleString('id-ID');
 
 const Reports = () => {
   const { activeCompanyId } = useCompany();
+  const { can } = useAuth();
+  const canSeePayroll = can('payroll');
   const [activeTab, setActiveTab] = useState('utilization');
   
   // Data State
@@ -46,7 +49,10 @@ const Reports = () => {
         insforge.database.from('projects').select('*').eq('company_id', activeCompanyId).order('project_name'),
         insforge.database.from('clients').select('*').eq('company_id', activeCompanyId).order('name'),
         insforge.database.from('project_assignments').select('*'),
-        insforge.database.from('payroll').select('*').eq('company_id', activeCompanyId),
+        // RLS would return nothing for an HR Admin anyway; skip the round trip.
+        canSeePayroll
+          ? insforge.database.from('payroll').select('*').eq('company_id', activeCompanyId)
+          : Promise.resolve({ data: [] }),
       ]);
 
       if (empRes.data) setEmployees(empRes.data);
@@ -339,7 +345,7 @@ const Reports = () => {
     { id: 'projects', label: 'Projects', icon: Briefcase },
     { id: 'employees', label: 'Employees', icon: Users },
     { id: 'clients', label: 'Clients', icon: Building2 },
-    { id: 'payroll', label: 'Payroll', icon: Wallet },
+    ...(canSeePayroll ? [{ id: 'payroll', label: 'Payroll', icon: Wallet }] : []),
   ];
 
   // --- Export Helper ---
