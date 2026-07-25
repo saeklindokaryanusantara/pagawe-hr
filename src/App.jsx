@@ -36,9 +36,15 @@ function App() {
           <Route path="/clients" element={<Clients />} />
           <Route path="/projects" element={<Projects />} />
           <Route path="/contracts" element={<Contracts />} />
-          <Route path="/payroll" element={<Payroll />} />
           <Route path="/reports" element={<Reports />} />
-          <Route path="/settings" element={<Settings />} />
+
+          {/* Role-restricted modules */}
+          <Route element={<ProtectedRoute module="payroll" />}>
+            <Route path="/payroll" element={<Payroll />} />
+          </Route>
+          <Route element={<ProtectedRoute module="settings" />}>
+            <Route path="/settings" element={<Settings />} />
+          </Route>
         </Route>
       </Route>
     </Routes>

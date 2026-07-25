@@ -17,7 +17,7 @@ import { useCompany } from '../../contexts/CompanyContext';
 import './TopNavigation.css';
 
 const TopNavigation = () => {
-  const { signOut } = useAuth();
+  const { signOut, can } = useAuth();
   const { companies, activeCompany, activeCompanyId, setActiveCompanyId } = useCompany();
   const [companyMenuOpen, setCompanyMenuOpen] = useState(false);
   const companyMenuRef = useRef(null);
@@ -76,10 +76,12 @@ const TopNavigation = () => {
               <FileText size={18} />
               Contracts
             </NavLink>
-            <NavLink to="/payroll" className={({isActive}) => isActive ? "nav-link active" : "nav-link"}>
-              <Wallet size={18} />
-              Payroll
-            </NavLink>
+            {can('payroll') && (
+              <NavLink to="/payroll" className={({isActive}) => isActive ? "nav-link active" : "nav-link"}>
+                <Wallet size={18} />
+                Payroll
+              </NavLink>
+            )}
             <NavLink to="/reports" className={({isActive}) => isActive ? "nav-link active" : "nav-link"}>
               <BarChart3 size={18} />
               Reports
@@ -88,14 +90,16 @@ const TopNavigation = () => {
         </div>
 
         <div className="nav-right">
-          <NavLink
-            to="/settings"
-            className={({isActive}) => isActive ? "nav-icon-action active" : "nav-icon-action"}
-            title="Settings"
-            aria-label="Settings"
-          >
-            <Settings size={20} />
-          </NavLink>
+          {can('settings') && (
+            <NavLink
+              to="/settings"
+              className={({isActive}) => isActive ? "nav-icon-action active" : "nav-icon-action"}
+              title="Settings"
+              aria-label="Settings"
+            >
+              <Settings size={20} />
+            </NavLink>
+          )}
 
           {companies.length > 0 && (
             <div className="nav-company" ref={companyMenuRef}>

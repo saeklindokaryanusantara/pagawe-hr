@@ -7,7 +7,7 @@ CREATE TYPE assignment_type AS ENUM ('Regular', 'Outsourcing', 'Project-based', 
 CREATE TYPE project_status AS ENUM ('Pending', 'Active', 'Completed', 'On Hold');
 CREATE TYPE contract_type AS ENUM ('PKWT', 'PKWTT', 'Magang', 'Outsourcing');
 CREATE TYPE contract_status AS ENUM ('Pending', 'Active', 'Expired', 'Terminated');
-CREATE TYPE user_role AS ENUM ('System Admin', 'HR Admin');
+CREATE TYPE user_role AS ENUM ('System Admin', 'HR Admin', 'Finance Admin');
 
 -- 2. Create Tables
 
@@ -195,22 +195,25 @@ ALTER TABLE company_settings ENABLE ROW LEVEL SECURITY;
 -- 4. Basic RLS Policies
 -- Restrict access to users who have a valid profile
 
--- Profiles: Users can read all profiles, but only insert/update/delete their own
+-- Profiles: users read all profiles and update their own (the role column is
+-- guarded by the prevent_role_escalation trigger below). Rows are created by
+-- handle_new_user and removed by a System Admin only.
 CREATE POLICY "Allow authenticated users to read profiles" ON profiles FOR SELECT TO authenticated USING ((select auth.uid()) IS NOT NULL);
-CREATE POLICY "Allow authenticated users to insert profiles" ON profiles FOR INSERT TO authenticated WITH CHECK (id = (select auth.uid()));
 CREATE POLICY "Allow authenticated users to update profiles" ON profiles FOR UPDATE TO authenticated USING (id = (select auth.uid()));
-CREATE POLICY "Allow authenticated users to delete profiles" ON profiles FOR DELETE TO authenticated USING (id = (select auth.uid()));
+CREATE POLICY "Allow System Admin to delete profiles" ON profiles FOR DELETE TO authenticated USING (EXISTS (SELECT 1 FROM profiles p WHERE p.id = (select auth.uid()) AND p.role::TEXT = 'System Admin'));
 
 -- Business tables: Restrict to valid internal users (must exist in profiles)
+-- Settings data: everyone reads (the company switcher and the employee form
+-- need it), only a System Admin writes.
 CREATE POLICY "Allow authenticated users to read companies" ON companies FOR SELECT TO authenticated USING (EXISTS (SELECT 1 FROM profiles WHERE id = (select auth.uid())));
-CREATE POLICY "Allow authenticated users to insert companies" ON companies FOR INSERT TO authenticated WITH CHECK (EXISTS (SELECT 1 FROM profiles WHERE id = (select auth.uid())));
-CREATE POLICY "Allow authenticated users to update companies" ON companies FOR UPDATE TO authenticated USING (EXISTS (SELECT 1 FROM profiles WHERE id = (select auth.uid())));
-CREATE POLICY "Allow authenticated users to delete companies" ON companies FOR DELETE TO authenticated USING (EXISTS (SELECT 1 FROM profiles WHERE id = (select auth.uid())));
+CREATE POLICY "Allow System Admin to insert companies" ON companies FOR INSERT TO authenticated WITH CHECK (EXISTS (SELECT 1 FROM profiles WHERE id = (select auth.uid()) AND role::TEXT = 'System Admin'));
+CREATE POLICY "Allow System Admin to update companies" ON companies FOR UPDATE TO authenticated USING (EXISTS (SELECT 1 FROM profiles WHERE id = (select auth.uid()) AND role::TEXT = 'System Admin'));
+CREATE POLICY "Allow System Admin to delete companies" ON companies FOR DELETE TO authenticated USING (EXISTS (SELECT 1 FROM profiles WHERE id = (select auth.uid()) AND role::TEXT = 'System Admin'));
 
 CREATE POLICY "Allow authenticated users to read departments" ON departments FOR SELECT TO authenticated USING (EXISTS (SELECT 1 FROM profiles WHERE id = (select auth.uid())));
-CREATE POLICY "Allow authenticated users to insert departments" ON departments FOR INSERT TO authenticated WITH CHECK (EXISTS (SELECT 1 FROM profiles WHERE id = (select auth.uid())));
-CREATE POLICY "Allow authenticated users to update departments" ON departments FOR UPDATE TO authenticated USING (EXISTS (SELECT 1 FROM profiles WHERE id = (select auth.uid())));
-CREATE POLICY "Allow authenticated users to delete departments" ON departments FOR DELETE TO authenticated USING (EXISTS (SELECT 1 FROM profiles WHERE id = (select auth.uid())));
+CREATE POLICY "Allow System Admin to insert departments" ON departments FOR INSERT TO authenticated WITH CHECK (EXISTS (SELECT 1 FROM profiles WHERE id = (select auth.uid()) AND role::TEXT = 'System Admin'));
+CREATE POLICY "Allow System Admin to update departments" ON departments FOR UPDATE TO authenticated USING (EXISTS (SELECT 1 FROM profiles WHERE id = (select auth.uid()) AND role::TEXT = 'System Admin'));
+CREATE POLICY "Allow System Admin to delete departments" ON departments FOR DELETE TO authenticated USING (EXISTS (SELECT 1 FROM profiles WHERE id = (select auth.uid()) AND role::TEXT = 'System Admin'));
 
 CREATE POLICY "Allow authenticated users to read employees" ON employees FOR SELECT TO authenticated USING (EXISTS (SELECT 1 FROM profiles WHERE id = (select auth.uid())));
 CREATE POLICY "Allow authenticated users to insert employees" ON employees FOR INSERT TO authenticated WITH CHECK (EXISTS (SELECT 1 FROM profiles WHERE id = (select auth.uid())));
@@ -237,14 +240,15 @@ CREATE POLICY "Allow authenticated users to insert contracts" ON contracts FOR I
 CREATE POLICY "Allow authenticated users to update contracts" ON contracts FOR UPDATE TO authenticated USING (EXISTS (SELECT 1 FROM profiles WHERE id = (select auth.uid())));
 CREATE POLICY "Allow authenticated users to delete contracts" ON contracts FOR DELETE TO authenticated USING (EXISTS (SELECT 1 FROM profiles WHERE id = (select auth.uid())));
 
-CREATE POLICY "Allow authenticated users to read payroll" ON payroll FOR SELECT TO authenticated USING (EXISTS (SELECT 1 FROM profiles WHERE id = (select auth.uid())));
-CREATE POLICY "Allow authenticated users to insert payroll" ON payroll FOR INSERT TO authenticated WITH CHECK (EXISTS (SELECT 1 FROM profiles WHERE id = (select auth.uid())));
-CREATE POLICY "Allow authenticated users to update payroll" ON payroll FOR UPDATE TO authenticated USING (EXISTS (SELECT 1 FROM profiles WHERE id = (select auth.uid())));
-CREATE POLICY "Allow authenticated users to delete payroll" ON payroll FOR DELETE TO authenticated USING (EXISTS (SELECT 1 FROM profiles WHERE id = (select auth.uid())));
+-- Payroll: salary data is limited to the finance side.
+CREATE POLICY "Allow payroll roles to read payroll" ON payroll FOR SELECT TO authenticated USING (EXISTS (SELECT 1 FROM profiles WHERE id = (select auth.uid()) AND role::TEXT IN ('System Admin', 'Finance Admin')));
+CREATE POLICY "Allow payroll roles to insert payroll" ON payroll FOR INSERT TO authenticated WITH CHECK (EXISTS (SELECT 1 FROM profiles WHERE id = (select auth.uid()) AND role::TEXT IN ('System Admin', 'Finance Admin')));
+CREATE POLICY "Allow payroll roles to update payroll" ON payroll FOR UPDATE TO authenticated USING (EXISTS (SELECT 1 FROM profiles WHERE id = (select auth.uid()) AND role::TEXT IN ('System Admin', 'Finance Admin')));
+CREATE POLICY "Allow payroll roles to delete payroll" ON payroll FOR DELETE TO authenticated USING (EXISTS (SELECT 1 FROM profiles WHERE id = (select auth.uid()) AND role::TEXT IN ('System Admin', 'Finance Admin')));
 
 CREATE POLICY "Allow authenticated users to read company_settings" ON company_settings FOR SELECT TO authenticated USING (EXISTS (SELECT 1 FROM profiles WHERE id = (select auth.uid())));
-CREATE POLICY "Allow authenticated users to insert company_settings" ON company_settings FOR INSERT TO authenticated WITH CHECK (EXISTS (SELECT 1 FROM profiles WHERE id = (select auth.uid())));
-CREATE POLICY "Allow authenticated users to update company_settings" ON company_settings FOR UPDATE TO authenticated USING (EXISTS (SELECT 1 FROM profiles WHERE id = (select auth.uid())));
+CREATE POLICY "Allow System Admin to insert company_settings" ON company_settings FOR INSERT TO authenticated WITH CHECK (EXISTS (SELECT 1 FROM profiles WHERE id = (select auth.uid()) AND role::TEXT = 'System Admin'));
+CREATE POLICY "Allow System Admin to update company_settings" ON company_settings FOR UPDATE TO authenticated USING (EXISTS (SELECT 1 FROM profiles WHERE id = (select auth.uid()) AND role::TEXT = 'System Admin'));
 
 -- 5. Trigger to automatically create profile on signup
 CREATE OR REPLACE FUNCTION public.handle_new_user()
@@ -268,3 +272,35 @@ DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
 CREATE TRIGGER on_auth_user_created
   AFTER INSERT ON auth.users
   FOR EACH ROW EXECUTE PROCEDURE public.handle_new_user();
+
+-- 6. Guard the role column: RLS cannot compare OLD and NEW, so without this a
+-- user could promote themselves through the self-UPDATE policy on profiles.
+CREATE OR REPLACE FUNCTION public.prevent_role_escalation()
+RETURNS trigger AS $$
+BEGIN
+  -- No JWT means direct DB access (psql, migrations, the signup trigger).
+  IF auth.uid() IS NULL THEN
+    RETURN NEW;
+  END IF;
+
+  IF NEW.role IS DISTINCT FROM OLD.role
+     AND NOT EXISTS (
+       SELECT 1 FROM public.profiles p
+       WHERE p.id = auth.uid() AND p.role::TEXT = 'System Admin'
+     ) THEN
+    RAISE EXCEPTION 'Only a System Admin can change a profile role';
+  END IF;
+
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = '';
+
+REVOKE EXECUTE ON FUNCTION public.prevent_role_escalation() FROM public;
+REVOKE EXECUTE ON FUNCTION public.prevent_role_escalation() FROM anon;
+REVOKE EXECUTE ON FUNCTION public.prevent_role_escalation() FROM authenticated;
+
+DROP TRIGGER IF EXISTS on_profile_role_change ON profiles;
+
+CREATE TRIGGER on_profile_role_change
+  BEFORE UPDATE ON profiles
+  FOR EACH ROW EXECUTE PROCEDURE public.prevent_role_escalation();
