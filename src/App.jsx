@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Routes, Route, Outlet } from 'react-router-dom';
 import TopNavigation from './components/layout/TopNavigation';
 import Dashboard from './pages/Dashboard';
@@ -23,6 +23,32 @@ const MainLayout = () => (
 );
 
 function App() {
+  // Nominal values may only change by typing. The browser's native stepping on
+  // <input type="number"> silently altered amounts: scrolling a long form with
+  // the pointer over a focused field, or a stray ArrowUp/ArrowDown, shifted the
+  // value by `step`. Both are disabled app-wide (arrows are hidden in index.css).
+  useEffect(() => {
+    const handleWheel = (e) => {
+      const el = e.target;
+      if (el instanceof HTMLInputElement && el.type === 'number' && el === document.activeElement) {
+        el.blur(); // page keeps scrolling, the value stays put
+      }
+    };
+    const handleKeyDown = (e) => {
+      const el = e.target;
+      if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') &&
+          el instanceof HTMLInputElement && el.type === 'number') {
+        e.preventDefault();
+      }
+    };
+    document.addEventListener('wheel', handleWheel, { passive: true });
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('wheel', handleWheel);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, []);
+
   return (
     <Routes>
       <Route path="/login" element={<Login />} />
